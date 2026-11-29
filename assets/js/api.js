@@ -1,5 +1,7 @@
 /* The front end talks to the Hub API only; it never connects to MySQL (R8). */
-const HUB_API_BASE = "http://127.0.0.1:8000/api";
+const HUB_API_BASE = window.location.port === "8000"
+  ? window.location.origin + "/api"
+  : "http://127.0.0.1:8000/api";
 
 async function hubRequest(method, path, body) {
   const token = sessionStorage.getItem("token");
@@ -44,13 +46,18 @@ const HubApi = {
   myStatus: () => hubRequest("GET", "/students/me/clearance"),
   mySlip: () => hubRequest("GET", "/slips/me"),
   deadline: () => hubRequest("GET", "/deadline"),
+  events: () => hubRequest("GET", "/events"),
+  createCalendarEvent: (details) => hubRequest("POST", "/admin/events", details),
+  updateCalendarEvent: (eventId, details) => hubRequest("PUT", "/admin/events/" + encodeURIComponent(eventId), details),
+  deleteCalendarEvent: (eventId) => hubRequest("DELETE", "/admin/events/" + encodeURIComponent(eventId)),
   officeQueue: (office, status) => hubRequest("GET", "/offices/" + encodeURIComponent(office) + "/students" + (status ? "?status=" + encodeURIComponent(status) : "")),
-  signOff: (studentId, office, reason) => hubRequest("POST", "/clearance/" + encodeURIComponent(studentId) + "/" + encodeURIComponent(office) + "/signoff", { reason }),
+  signOff: (studentId, office, reason, slip) => hubRequest("POST", "/clearance/" + encodeURIComponent(studentId) + "/" + encodeURIComponent(office) + "/signoff", Object.assign({ reason }, slip || {})),
   placeHold: (studentId, office, reason) => hubRequest("POST", "/clearance/" + encodeURIComponent(studentId) + "/" + encodeURIComponent(office) + "/hold", { reason }),
   holdSummary: () => hubRequest("GET", "/admin/hold-summary"),
   automationStatus: () => hubRequest("GET", "/admin/automation"),
   imports: () => hubRequest("GET", "/imports"),
   auditLog: () => hubRequest("GET", "/audit"),
+  history: () => hubRequest("GET", "/history"),
   adminUsers: () => hubRequest("GET", "/admin/users"),
   createAdminUser: (details) => hubRequest("POST", "/admin/users", details),
   updateAdminUser: (userId, details) => hubRequest("PUT", "/admin/users/" + encodeURIComponent(userId), details),
@@ -71,6 +78,8 @@ const HubApi = {
     URL.revokeObjectURL(url);
   },
   verifySlip: (values) => hubRequest("POST", "/slips/verify", values),
+  registerCard: (cardId, studentNumber) => hubRequest("POST", "/cards/register", { card_id: cardId, student_number: studentNumber }),
+  verifyCard: (cardId) => hubRequest("POST", "/cards/verify", { card_id: cardId }),
   syncRegistrar: () => hubRequest("POST", "/admin/sync-registrar", {}),
   uploadImport: async (file, manifest) => {
     const token = sessionStorage.getItem("token");

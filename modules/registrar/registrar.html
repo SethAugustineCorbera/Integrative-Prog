@@ -34,6 +34,7 @@
         <a href="#verify" class="nav-link" data-tab="verify">Verify Slip</a>
         <a href="#sign" class="nav-link" data-tab="sign">Sign a Student</a>
         <a href="#reports" class="nav-link" data-tab="reports">Reports</a>
+        <a href="#history" class="nav-link" data-tab="history">History</a>
         <button class="logout" id="logout-btn" type="button">Log out</button>
     </nav>
 </aside>
@@ -149,14 +150,30 @@
                 <form id="verify-form" class="verify-form">
                     <label for="slip-code-input">Signed short code</label>
                     <input type="text" id="slip-code-input" maxlength="24" autocomplete="off" placeholder="ECH-XXXXXX">
-                    <label for="slip-token-input">Or signed token</label>
-                    <input type="text" id="slip-token-input" maxlength="512" autocomplete="off" placeholder="Paste the full token from the QR code">
+                    <label for="slip-token-input">Or legacy signed token</label>
+                    <input type="text" id="slip-token-input" maxlength="512" autocomplete="off" placeholder="Paste a legacy signed token">
+                    <button class="btn btn-outline" id="scan-open" type="button">Scan QR with camera</button>
                     <button class="btn" id="verify-btn" type="submit">Verify slip</button>
                 </form>
                 <div class="result-card" id="verify-result" aria-live="polite">
                     <h3>Verification result</h3>
                     <div class="result-empty" id="verify-empty">Enter a code or token to see the result.</div>
                     <dl id="verify-list" hidden></dl>
+                    <button class="btn" id="verify-continue" type="button" hidden>Continue to Registrar signing</button>
+                </div>
+            </div>
+            <div class="verify-layout">
+                <form id="card-lookup-form" class="verify-form form-card">
+                    <h3>Scan a registered card</h3>
+                    <label for="card-lookup-input">RFID card ID</label>
+                    <input type="text" id="card-lookup-input" maxlength="128" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Scan card; press Enter if needed" required>
+                    <button class="btn" id="card-lookup-btn" type="submit">Look up student</button>
+                </form>
+                <div class="result-card" aria-live="polite">
+                    <h3>Card lookup</h3>
+                    <div class="result-empty" id="card-lookup-empty">Scan a registered card to identify its student.</div>
+                    <dl id="card-lookup-list" hidden></dl>
+                    <button class="btn" id="card-continue" type="button" hidden>Review and continue to signing</button>
                 </div>
             </div>
         </div>
@@ -166,7 +183,7 @@
     <section class="tab" id="tab-sign" aria-labelledby="h-sign" hidden>
         <div class="panel panel-full">
             <h2 id="h-sign">Clearance Signing</h2>
-            <p class="panel-sub">The last step. Enter the student and, if they have it, the slip code. The Registrar signs only when the student is enrolled and the Library, Accounting and Student Affairs have all signed.</p>
+            <p class="panel-sub">The final step. Scan the student's signed QR or enter its code, then review the active masterlist record and all three office sign-offs before signing.</p>
             <div class="verify-layout">
                 <form id="sign-form" class="verify-form form-card">
                     <h3>Student</h3>
@@ -174,7 +191,9 @@
                     <input type="text" id="sign-name" list="sign-names" maxlength="160" autocomplete="off" placeholder="Full name or student ID" required>
                     <datalist id="sign-names"></datalist>
                     <label for="sign-code">Slip code</label>
-                    <input type="text" id="sign-code" maxlength="16" autocomplete="off" placeholder="ECH-XXXXXX (optional)">
+                    <input type="text" id="sign-code" maxlength="16" autocomplete="off" placeholder="ECH-XXXXXX">
+                    <label for="sign-token">Or signed QR token</label>
+                    <input type="text" id="sign-token" maxlength="512" autocomplete="off" placeholder="Required for Registrar final sign-off">
                     <button class="btn" id="sign-check" type="submit">Check clearance</button>
                 </form>
                 <div class="form-card" id="sign-result" aria-live="polite">
@@ -199,6 +218,24 @@
                 <table>
                     <thead><tr><th>Student</th><th>Program</th><th>Year</th><th>Overall</th></tr></thead>
                     <tbody id="report-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- TRANSACTION HISTORY -->
+    <section class="tab" id="tab-history" aria-labelledby="h-history" hidden>
+        <div class="panel panel-full">
+            <h2 id="h-history">Transaction History</h2>
+            <p class="panel-sub">Sign-offs and holds recorded by this office.</p>
+            <div class="toolbar">
+                <input type="search" id="history-search" placeholder="Search student, action or details" aria-label="Search history" maxlength="80" autocomplete="off">
+                <button class="btn btn-outline" id="history-refresh" type="button">Refresh</button>
+            </div>
+            <div class="table-wrap grow">
+                <table>
+                    <thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Student</th><th>Details</th></tr></thead>
+                    <tbody id="history-body"></tbody>
                 </table>
             </div>
         </div>
@@ -239,7 +276,7 @@
     <p class="muted" id="reg-summary"></p>
     <div class="dialog-actions">
         <button class="btn btn-outline" id="reg-close" type="button">Close</button>
-        <button class="btn" id="reg-signoff" type="button">Review and sign off</button>
+        <button class="btn" id="reg-signoff" type="button">Verify QR and continue</button>
     </div>
 </dialog>
 

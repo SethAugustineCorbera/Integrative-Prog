@@ -50,10 +50,11 @@ body.modal-open main{
     border-radius:20px;
     background:var(--lm-light);
     overflow:hidden;
-    box-shadow:0 24px 60px rgba(31,107,71,.35);
+    box-shadow:0 24px 60px rgba(142, 252, 201, 0.35);
     transform:translateY(-120%);
     opacity:0;
     transition:transform .6s var(--lm-ease),opacity .4s ease;
+    margin-top:10rem;
 }
 .lm.is-open .lm-card{
     transform:translateY(0);

@@ -19,7 +19,6 @@ from hub import (
     commit,
     create_user,
     query_one,
-    upsert_clearance,
     upsert_student,
     validate_runtime_secrets,
 )
@@ -88,85 +87,6 @@ def _tls_context() -> tuple[str, str] | None:
     return cert, key
 
 
-def _seed_demo() -> None:
-    password = os.getenv("DEMO_PASSWORD", "")
-    if len(password) < 12:
-        raise ValueError("Set DEMO_PASSWORD in .env to a local-only password of at least 12 characters.")
-    from hub import _find_office, _find_student
-
-    demo_students = [
-        {
-            "student_number": "DEMO-0001",
-            "full_name": "Alex Rivera",
-            "program": "BSIT",
-            "year_level": 3,
-            "email": "alex.rivera@example.invalid",
-            "active": 1,
-        },
-        {
-            "student_number": "DEMO-0002",
-            "full_name": "Jamie Santos",
-            "program": "BSIT",
-            "year_level": 2,
-            "email": "jamie.santos@example.invalid",
-            "active": 1,
-        },
-        {
-            "student_number": "DEMO-0003",
-            "full_name": "Taylor Cruz",
-            "program": "BSCS",
-            "year_level": 1,
-            "email": "taylor.cruz@example.invalid",
-            "active": 1,
-        },
-    ]
-    for student in demo_students:
-        upsert_student(student)
-    statuses = {
-        "DEMO-0001": {
-            "registrar": ("CLEARED", "Active in Registrar masterlist."),
-            "library": ("CLEARED", "No outstanding books or fines."),
-            "accounting": ("CLEARED", "No outstanding balance."),
-            "student-affairs": ("CLEARED", "No outstanding equipment."),
-        },
-        "DEMO-0002": {
-            "registrar": ("CLEARED", "Active in Registrar masterlist."),
-            "library": ("HOLD", "Two unreturned books."),
-            "accounting": ("CLEARED", "No outstanding balance."),
-            "student-affairs": ("CLEARED", "No outstanding equipment."),
-        },
-        "DEMO-0003": {
-            "registrar": ("CLEARED", "Active in Registrar masterlist."),
-            "library": ("CLEARED", "No outstanding books or fines."),
-            "accounting": ("HOLD", "Outstanding balance of PHP 500.00."),
-            "student-affairs": ("CLEARED", "No outstanding equipment."),
-        },
-    }
-    for student_number, offices in statuses.items():
-        student = _find_student(student_number)
-        if student is None:
-            raise RuntimeError("Demo student was not inserted: " + student_number)
-        for office_code, (status, reason) in offices.items():
-            office = _find_office(office_code)
-            if office is None:
-                raise RuntimeError("Initialize the SQLite database before seeding demo data.")
-            upsert_clearance(
-                student["id"], office["id"], status, reason, "demo-seed", None
-            )
-    commit()
-
-    demo_users = [
-        ("demo.student", "student", "DEMO-0001", None),
-        ("demo.library", "staff", None, "library"),
-        ("demo.admin", "admin", None, None),
-    ]
-    for username, role, student_number, office in demo_users:
-        if query_one("SELECT id FROM users WHERE username = ?", (username,)) is None:
-            create_user(username, password, role, student_number, office)
-    print("Synthetic demo records and accounts are ready.")
-    print("Sign in as demo.student, demo.library, or demo.admin using DEMO_PASSWORD.")
-
-
 def _create_user(args: argparse.Namespace) -> None:
     password = getpass.getpass("New password (12+ characters): ")
     confirmation = getpass.getpass("Confirm password: ")
@@ -205,19 +125,13 @@ def _sync_registrar() -> int:
     office = _find_office("registrar")
     if office is None:
         raise RuntimeError("Registrar office is missing; initialize the SQLite database.")
+    from hub import _sync_registrar_clearance
+
     for student in students:
         upsert_student(student)
         saved = _find_student(student["student_number"])
         if saved is not None:
-            status = "CLEARED" if student["active"] else "HOLD"
-            reason = (
-                "Active in Registrar masterlist."
-                if student["active"]
-                else "Inactive or on leave in Registrar masterlist."
-            )
-            upsert_clearance(
-                saved["id"], office["id"], status, reason, "registrar", None
-            )
+            _sync_registrar_clearance(saved["id"], office["id"], bool(student["active"]), None)
     commit()
     return len(students)
 
@@ -282,7 +196,6 @@ def _parser() -> argparse.ArgumentParser:
     commands.add_parser("run-imports", help="process signed files in the drop folder")
     commands.add_parser("hold-summary", help="write the daily office HOLD summary")
     commands.add_parser("sync-registrar", help="synchronize the Registrar masterlist")
-    commands.add_parser("seed-demo", help="create fictional local demo records")
     schedule = commands.add_parser(
         "install-schedule", help="register daily Windows tasks for sync, imports, and HOLD summary"
     )
@@ -332,8 +245,6 @@ def main(argv: list[str] | None = None) -> int:
             print("Created " + str(write_hold_summary()))
         elif command == "sync-registrar":
             print("Synchronized {} Registrar records.".format(_sync_registrar()))
-        elif command == "seed-demo":
-            _seed_demo()
     return 0
 
 

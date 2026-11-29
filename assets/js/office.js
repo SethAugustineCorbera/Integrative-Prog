@@ -8,8 +8,10 @@ const messageBox = document.getElementById("api-message");
 const navigation = document.getElementById("main-navigation");
 const menuToggle = document.getElementById("menu-toggle");
 const dialog = document.getElementById("reason-dialog");
+const opened = {};
 let office = null;      // { code, name }
 let students = [];      // full queue for this office
+let registrarTarget = null;
 
 function showMessage(text, isError) {
     messageBox.textContent = text;
@@ -260,13 +262,14 @@ const PROFILES = {
         }
     },
     registrar: {
-        columns: [["Student ID", "number"], ["Name", "name"], ["Program", "program"], ["Standing", "status"], ["Missing sign-offs", "missing"]],
-        holdCard: "Not in good standing", clearCard: "In good standing", totalCard: "On masterlist", detail: "registrar", others: true,
-        filterHold: "Not in good standing", filterClear: "In good standing",
+        columns: [["Student ID", "number"], ["Name", "name"], ["Program", "program"], ["Masterlist", "active"], ["Registrar sign-off", "status"], ["Missing sign-offs", "missing"]],
+        holdCard: "Awaiting Registrar sign-off", clearCard: "Registrar signed", totalCard: "Active masterlist students", detail: "registrar", others: true,
+        filterHold: "Awaiting Registrar sign-off", filterClear: "Registrar signed",
         override: "I confirmed this student's enrollment record at the Registrar.",
         clearReason: "Enrolled and signed off by every office.",
         analyse: function (item) {
-            const standing = { label: "Masterlist standing", ok: item.status === "CLEARED", detail: item.status === "CLEARED" ? "Enrolled and active on the official masterlist" : item.reason, short: item.status === "CLEARED" ? "Active" : "Inactive" };
+            const active = Boolean(Number(item.active));
+            const standing = { label: "Masterlist standing", ok: active, hard: true, detail: active ? "Enrolled and active on the official masterlist" : "Inactive on the official masterlist", short: active ? "Active" : "Inactive" };
             const checks = [standing];
             if (!othersOk) {
                 checks.push({ label: "Other offices", ok: false, hard: true, detail: "Their sign-offs could not be read. Reload the page." });
@@ -305,30 +308,8 @@ const PROFILES = {
 };
 const PROFILE = PROFILES[OFFICE];
 
-/* Each office only lists the students who have something on record there. The full list stays loaded in `students`
-   because the lend and organization forms look students up by number. */
-/* A manual HOLD with its own reason must stay visible so staff can still release it. */
-function manualHold(item) {
-    return item.status === "HOLD" && String(item.reason || "").trim() !== PENDING_REASON;
-}
-PROFILES.library.relevant = function (item) {
-    const state = libraryOf(item);
-    return state.books.length > 0 || finesDue(state) > 0 || manualHold(item);
-};
-PROFILES.library.emptyText = "No students with unreturned books or fines.";
-PROFILES.accounting.relevant = function (item) {
-    const info = breakdownOf(item);
-    return info.total > 0 || (info.tuition || 0) + (info.fees || 0) + (info.fines || 0) > 0 || manualHold(item);
-};
-PROFILES.accounting.emptyText = "No students with a tuition, fee or fine balance.";
-PROFILES["student-affairs"].relevant = function (item) {
-    const state = affairsOf(item);
-    return state.orgs.length > 0 || state.equipment.length > 0 || manualHold(item);
-};
-PROFILES["student-affairs"].emptyText = "No students with an organization or borrowed equipment.";
-
 function shown() {
-    return PROFILE.relevant ? students.filter(PROFILE.relevant) : students;
+    return students;
 }
 
 function failing(item) {
@@ -388,6 +369,7 @@ function renderQueue() {
             if (kind === "number") addCell(row, item.student_number);
             else if (kind === "name") addCell(row, item.full_name);
             else if (kind === "program") addCell(row, item.program);
+            else if (kind === "active") addCell(row, Number(item.active) ? "Active" : "Inactive");
             else if (kind === "missing") addCell(row, !othersOk ? "\u2014" : missingOffices(item).join(", ") || "None");
             else if (kind === "updated") addCell(row, formatDate(item.updated_at));
             else if (kind === "status") row.insertCell().appendChild(badge(item.status));
@@ -429,21 +411,39 @@ function renderQueue() {
             paid.disabled = !state.orgs.some(function (org) { return !org.paid; });
             paid.addEventListener("click", function () { openPicker("org", item); });
             actions.append(returned, paid);
-        } else {
-            const signOff = document.createElement("button");
-            signOff.type = "button";
-            signOff.className = "btn btn-sm";
-            signOff.textContent = "Sign off";
-            signOff.addEventListener("click", function () { askReason("signoff", item); });
+        } else if (PROFILE.others) {
+            const verify = document.createElement("button");
+            verify.type = "button";
+            verify.className = "btn btn-sm";
+            verify.textContent = "Verify QR";
+            verify.disabled = item.status === "CLEARED" || !Number(item.active)
+                || !othersOk || missingOffices(item).length > 0;
+            verify.addEventListener("click", function () {
+                registrarTarget = item;
+                location.hash = "#verify";
+                window.setTimeout(function () { document.getElementById("scan-open").focus(); }, 0);
+            });
             const hold = document.createElement("button");
             hold.type = "button";
             hold.className = "btn btn-sm btn-hold";
             hold.textContent = "HOLD";
             hold.addEventListener("click", function () { askReason("hold", item); });
+            actions.append(verify, hold);
+        } else {
+            const hold = document.createElement("button");
+            hold.type = "button";
+            hold.className = "btn btn-sm btn-hold";
+            hold.textContent = "HOLD";
+            hold.addEventListener("click", function () { askReason("hold", item); });
+            const signOff = document.createElement("button");
+            signOff.type = "button";
+            signOff.className = "btn btn-sm";
+            signOff.textContent = "Sign off";
+            signOff.addEventListener("click", function () { askReason("signoff", item); });
             actions.append(signOff, hold);
         }
     });
-    if (!rows.length) emptyRow(body, PROFILE.columns.length + 1, shown().length ? "No matching students." : (PROFILE.emptyText || "No students in this office yet."));
+    if (!rows.length) emptyRow(body, PROFILE.columns.length + 1, shown().length ? "No matching students." : "No active students in this office yet.");
 }
 
 function renderHolds() {
@@ -552,8 +552,6 @@ function renderMaster() {
     document.getElementById("master-count").textContent = rows.length + " of " + students.length + " enrolled";
 }
 
-/* A student the office has not reviewed yet ("Awaiting office review.") who has no obligations here
-   is signed off automatically. Real HOLDs and Registrar standing are never touched. */
 const PENDING_REASON = "Awaiting office review.";
 let autoRunning = false;
 
@@ -580,6 +578,7 @@ async function autoSignOff() {
 }
 
 async function loadQueue() {
+    opened.history = false;
     let result = await HubApi.officeQueue(office.code, "");
     students = result.students;
     const signed = await autoSignOff();
@@ -747,10 +746,15 @@ function showResult(pairs) {
     document.getElementById("verify-empty").hidden = true;
 }
 
+let verifiedRegistrarSlip = null;
+const verifyContinue = document.getElementById("verify-continue");
+
 document.getElementById("verify-form").addEventListener("submit", async function (event) {
     event.preventDefault();
     const code = document.getElementById("slip-code-input").value.trim();
     const token = document.getElementById("slip-token-input").value.trim();
+    verifiedRegistrarSlip = null;
+    if (verifyContinue) verifyContinue.hidden = true;
     if (!code && !token) {
         showMessage("Enter a short code or a signed token.", true);
         return;
@@ -770,12 +774,101 @@ document.getElementById("verify-form").addEventListener("submit", async function
             pairs.push(["Result", result.reason || "Slip could not be verified."]);
         }
         showResult(pairs);
+        if (result.verified && verifyContinue && OFFICE === "registrar") {
+            if (registrarTarget && result.student.student_number !== registrarTarget.student_number) {
+                showMessage("This QR belongs to " + result.student.full_name + ", not the selected student.", true);
+            } else {
+                verifiedRegistrarSlip = {
+                    studentNumber: result.student.student_number,
+                    code: code,
+                    token: token
+                };
+                verifyContinue.hidden = false;
+            }
+        }
     } catch (error) {
         if (error.status === 401) goToLogin();
         else showMessage(error.message, true);
     } finally {
         button.disabled = false;
     }
+});
+
+if (verifyContinue) {
+    verifyContinue.addEventListener("click", function () {
+        if (!verifiedRegistrarSlip) return;
+        document.getElementById("sign-name").value = verifiedRegistrarSlip.studentNumber;
+        document.getElementById("sign-code").value = verifiedRegistrarSlip.code;
+        document.getElementById("sign-token").value = verifiedRegistrarSlip.token;
+        location.hash = "#sign";
+        window.setTimeout(function () {
+            if (signForm.requestSubmit) signForm.requestSubmit();
+        }, 0);
+    });
+}
+
+let cardLookupStudent = null;
+const cardLookupForm = document.getElementById("card-lookup-form");
+const cardLookupInput = document.getElementById("card-lookup-input");
+const cardContinueButton = document.getElementById("card-continue");
+
+cardLookupForm.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    const button = document.getElementById("card-lookup-btn");
+    const empty = document.getElementById("card-lookup-empty");
+    const list = document.getElementById("card-lookup-list");
+    cardLookupStudent = null;
+    cardContinueButton.hidden = true;
+    list.replaceChildren();
+    list.hidden = true;
+    empty.textContent = "Checking the registered card…";
+    empty.hidden = false;
+    button.disabled = true;
+    showMessage("", false);
+    try {
+        const result = await HubApi.verifyCard(cardLookupInput.value.trim());
+        cardLookupStudent = result.student;
+        const pairs = [
+            ["Student", result.student.full_name + " (" + result.student.student_number + ")"],
+            ["Current status", badge(result.overall)]
+        ];
+        result.offices.forEach(function (item) {
+            pairs.push([item.office, badge(item.status)]);
+            if (item.reason && item.status !== "CLEARED") {
+                pairs.push([item.office + " reason", item.reason]);
+            }
+        });
+        pairs.push(["Next step", "Review the clearance checks. Scanning a card does not sign the student off."]);
+        pairs.forEach(function (pair) {
+            const label = document.createElement("dt");
+            label.textContent = pair[0];
+            const value = document.createElement("dd");
+            if (pair[1] instanceof Node) value.appendChild(pair[1]);
+            else value.textContent = pair[1];
+            list.append(label, value);
+        });
+        list.hidden = false;
+        empty.hidden = true;
+        cardContinueButton.hidden = false;
+    } catch (error) {
+        empty.textContent = "No student could be matched to that card. Check the registration and scan again.";
+        handleError(error);
+    } finally {
+        button.disabled = false;
+        cardLookupInput.value = "";
+        cardLookupInput.focus();
+    }
+});
+
+cardContinueButton.addEventListener("click", function () {
+    if (!cardLookupStudent) return;
+    document.getElementById("sign-name").value = cardLookupStudent.student_number;
+    document.getElementById("sign-code").value = "";
+    document.getElementById("sign-token").value = "";
+    location.hash = "#sign";
+    window.setTimeout(function () {
+        if (signForm.requestSubmit) signForm.requestSubmit();
+    }, 0);
 });
 
 /* ---------- Registrar: report export (masked IDs) ---------- */
@@ -1214,11 +1307,15 @@ async function openRegistrar(item) {
     list.replaceChildren();
     PROFILE.analyse(item).forEach(function (check) { list.appendChild(checkItem(check)); });
     const missing = othersOk ? missingOffices(item) : [];
+    const active = Boolean(Number(item.active));
     document.getElementById("reg-summary").textContent = !othersOk ? "The other offices' sign-offs could not be read."
+        : !active ? "The student is inactive on the official masterlist and cannot receive final clearance."
         : missing.length ? "Missing sign-off from: " + missing.join(", ") + "."
-        : item.status === "CLEARED" ? "Every office has signed and the student is enrolled."
-        : "Every office has signed, but the student is not in good standing at the Registrar.";
-    document.getElementById("reg-signoff").disabled = item.status === "CLEARED" && !missing.length && false;
+        : item.status === "CLEARED" ? "Registrar final sign-off is complete."
+        : "All three offices have signed. Verify the student's signed QR before final Registrar sign-off.";
+    const finalSignoff = document.getElementById("reg-signoff");
+    finalSignoff.disabled = !othersOk || !active || missing.length > 0 || item.status === "CLEARED";
+    finalSignoff.hidden = item.status === "CLEARED";
     regDialog.showModal();
     document.getElementById("reg-close").focus();
 }
@@ -1229,7 +1326,11 @@ if (regDialog) {
     document.getElementById("reg-signoff").addEventListener("click", function () {
         const item = regItem;
         regDialog.close();
-        if (item) askReason("signoff", item);
+        if (item) {
+            registrarTarget = item;
+            location.hash = "#verify";
+            window.setTimeout(function () { document.getElementById("scan-open").focus(); }, 0);
+        }
     });
 }
 
@@ -1261,26 +1362,38 @@ function fillSignNames() {
     });
 }
 
-async function renderSign(item, codeText) {
+async function renderSign(item, codeText, tokenText) {
     const box = document.getElementById("sign-result");
     const checks = PROFILE.analyse(item);
-    let note = "No slip code entered. Checked against the office records only.";
-    if (codeText) {
-        if (!/^ECH-[A-Z0-9]{6,12}$/i.test(codeText)) {
-            checks.push({ label: "Slip code", ok: false, detail: "The code format is not valid (expected ECH- followed by letters and numbers)." });
-            note = "";
-        } else {
-            try {
-                const slip = await HubApi.verifySlip({ code: codeText.toUpperCase() });
-                if (!slip.verified) checks.push({ label: "Slip code", ok: false, detail: slip.reason || "The slip could not be verified." });
-                else if (slip.student.full_name.trim().toLowerCase() !== item.full_name.trim().toLowerCase()) checks.push({ label: "Slip code", ok: false, detail: "This slip belongs to " + slip.student.full_name + ", not " + item.full_name + "." });
-                else checks.push({ label: "Slip code", ok: true, detail: "Valid slip for " + slip.student.full_name + "." });
-                note = "";
-            } catch (error) {
-                if (error.status === 401) throw error;
-                checks.push({ label: "Slip code", ok: false, detail: error.message || "The slip could not be checked." });
-                note = "";
+    const hasSlip = Boolean(codeText || tokenText);
+    let credential = null;
+    let note = PROFILE.others
+        ? "Scan the signed QR or enter its code before Registrar's final sign-off."
+        : "No slip code entered. Checked against the office records only.";
+    if (PROFILE.others && item.status !== "CLEARED" && !hasSlip) {
+        checks.push({ label: "Signed slip", ok: false, detail: "Scan the student's QR code or enter its signed short code before final sign-off." });
+    }
+    if (codeText && tokenText) {
+        checks.push({ label: "Signed slip", ok: false, detail: "Enter either a short code or a QR token, not both." });
+        note = "";
+    } else if (hasSlip) {
+        const label = tokenText ? "Signed QR" : "Slip code";
+        const value = tokenText ? { token: tokenText } : { code: codeText.toUpperCase() };
+        try {
+            const slip = await HubApi.verifySlip(value);
+            if (!slip.verified) {
+                checks.push({ label: label, ok: false, detail: slip.reason || "The slip could not be verified." });
+            } else if (slip.student.student_number !== item.student_number) {
+                checks.push({ label: label, ok: false, detail: "This slip belongs to " + slip.student.full_name + " (" + slip.student.student_number + "), not " + item.full_name + "." });
+            } else {
+                checks.push({ label: label, ok: true, detail: "Valid signed slip for " + slip.student.full_name + "." });
+                credential = tokenText ? { token: tokenText } : { code: codeText.toUpperCase() };
             }
+            note = "";
+        } catch (error) {
+            if (error.status === 401) throw error;
+            checks.push({ label: label, ok: false, detail: error.message || "The slip could not be checked." });
+            note = "";
         }
     }
     const ready = checks.every(function (check) { return check.ok; });
@@ -1316,11 +1429,11 @@ async function renderSign(item, codeText) {
         button.addEventListener("click", async function () {
             button.disabled = true;
             try {
-                await HubApi.signOff(item.student_number, office.code, signReason(item));
+                await HubApi.signOff(item.student_number, office.code, signReason(item), credential);
                 await loadQueue();
                 fillSignNames();
                 showMessage(item.full_name + " signed off by " + office.name + ".", false);
-                await renderSign(students.filter(function (s) { return s.student_number === item.student_number; })[0] || item, codeText);
+                await renderSign(students.filter(function (s) { return s.student_number === item.student_number; })[0] || item, codeText, tokenText);
             } catch (error) {
                 button.disabled = false;
                 handleError(error);
@@ -1339,7 +1452,11 @@ if (signForm) {
         try {
             const item = findStudent(document.getElementById("sign-name").value);
             if (PROFILE.others) await loadOthers();
-            await renderSign(item, document.getElementById("sign-code").value.trim());
+            await renderSign(
+                item,
+                document.getElementById("sign-code").value.trim(),
+                document.getElementById("sign-token").value.trim()
+            );
         } catch (error) {
             document.getElementById("sign-result").replaceChildren();
             handleError(error);
@@ -1349,9 +1466,80 @@ if (signForm) {
     });
 }
 
+/* ---------- Transaction history ---------- */
+let historyRows = [];
+
+function historyDetails(entry) {
+    const details = entry.details || {};
+    const parts = Object.entries(details)
+        .filter(function (item) { return !/(password|hash|secret|token|code)/i.test(item[0]); })
+        .map(function (item) {
+            const value = item[1] !== null && typeof item[1] === "object" ? JSON.stringify(item[1]) : String(item[1]);
+            return item[0].replace(/_/g, " ") + ": " + value;
+        });
+    if (entry.reason) parts.push(entry.reason);
+    return parts.join("; ");
+}
+
+function historyWhen(value) {
+    if (!value) return "";
+    const date = new Date(String(value).replace(" ", "T") + (/[zZ]|[+-]\d\d:?\d\d$/.test(String(value)) ? "" : "Z"));
+    return isNaN(date) ? String(value) : date.toLocaleString();
+}
+
+async function loadHistory() {
+    const result = await HubApi.history();
+    historyRows = (result.entries || []).map(function (entry) {
+        const name = entry.full_name || "";
+        const number = entry.student_number || "";
+        return {
+            when: historyWhen(entry.created_at),
+            actor: entry.username || "System",
+            action: entry.action,
+            student: name && number ? name + " (" + number + ")" : (name || number || ""),
+            details: historyDetails(entry)
+        };
+    });
+    renderHistory();
+}
+
+function renderHistory() {
+    const search = document.getElementById("history-search");
+    const body = document.getElementById("history-body");
+    if (!search || !body) return;
+    const query = search.value.trim().toLowerCase();
+    body.replaceChildren();
+    const rows = historyRows.filter(function (item) {
+        return !query || (item.when + " " + item.actor + " " + item.action + " " + item.student + " " + item.details).toLowerCase().indexOf(query) !== -1;
+    });
+    rows.forEach(function (item) {
+        const row = body.insertRow();
+        addCell(row, item.when);
+        addCell(row, item.actor);
+        addCell(row, item.action);
+        addCell(row, item.student);
+        addCell(row, item.details);
+    });
+    if (!rows.length) emptyRow(body, 5, historyRows.length ? "No events match this search." : "No transactions have been recorded for this office yet.");
+}
+
+const historySearch = document.getElementById("history-search");
+const historyRefresh = document.getElementById("history-refresh");
+if (historySearch) historySearch.addEventListener("input", renderHistory);
+if (historyRefresh) {
+    historyRefresh.addEventListener("click", async function () {
+        try {
+            opened.history = true;
+            await loadHistory();
+            showMessage("History refreshed.", false);
+        } catch (error) {
+            handleError(error);
+        }
+    });
+}
+
 /* ---------- Tabs ---------- */
 const TABS = Array.prototype.map.call(document.querySelectorAll(".nav-link"), function (link) { return link.dataset.tab; });
-const opened = {};
 
 function showTab(name) {
     if (TABS.indexOf(name) === -1) name = "summary";
@@ -1370,6 +1558,11 @@ function showTab(name) {
         opened.reports = true;
         loadReport();
     }
+    if (name === "history" && !opened.history) {
+        opened.history = true;
+        loadHistory().catch(handleError);
+    }
+    if (name === "verify") window.setTimeout(function () { cardLookupInput.focus(); }, 0);
 }
 
 window.addEventListener("hashchange", function () { showTab(location.hash.replace("#", "")); });

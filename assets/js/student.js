@@ -2,8 +2,8 @@
 "use strict";
 
 const LOGIN_URL = "../../index.html#login";
-const TABS = ["status", "deadline"]; // old #slip links fall back to the status tab
-const loaded = { status: false, deadline: false };
+const TABS = ["status", "deadline", "history"]; // old #slip links fall back to the status tab
+const loaded = { status: false, deadline: false, history: false };
 
 const messageBox = document.getElementById("api-message");
 const navigation = document.getElementById("main-navigation");
@@ -275,7 +275,7 @@ async function drawSlip() {
     /* Overall result */
     y += 60;
     ctx.fillStyle = INK; ctx.font = font(30, 700);
-    ctx.fillText("Overall result: CLEARED", M, y);
+    ctx.fillText(slipData.status === "CLEARED" ? "Overall result: CLEARED" : "Ready for Registrar final sign-off", M, y);
 
     /* QR + code */
     y += 50;
@@ -293,7 +293,10 @@ async function drawSlip() {
     ctx.fillText(slipData.public_code, W / 2, y);
     ctx.fillStyle = MUTED; ctx.font = font(24, 400);
     y += 50;
-    wrapText(ctx, "Present this signed QR code or short code to the Registrar. It expires " + new Date(slipData.expires_at).toLocaleString() + ".", W - 2 * M - 80).forEach(function (line) { ctx.fillText(line, W / 2, y); y += 36; });
+    const instructions = slipData.status === "CLEARED"
+        ? "This clearance is complete. The signed QR code or short code expires " + new Date(slipData.expires_at).toLocaleString() + "."
+        : "Present this signed QR code or short code to the Registrar for final sign-off. It expires " + new Date(slipData.expires_at).toLocaleString() + ".";
+    wrapText(ctx, instructions, W - 2 * M - 80).forEach(function (line) { ctx.fillText(line, W / 2, y); y += 36; });
     ctx.fillStyle = SKY; ctx.fillRect(0, H - 90, W, 6);
     ctx.fillStyle = MUTED; ctx.font = font(22, 400);
     ctx.fillText("Generated " + new Date().toLocaleString() + " by the DNSC e-Clearance Hub", W / 2, H - 40);
@@ -362,7 +365,7 @@ async function loadSlip() {
         if (qr.dataset.imageUrl) URL.revokeObjectURL(qr.dataset.imageUrl);
         const imageUrl = URL.createObjectURL(new Blob([data.qr_svg], { type: "image/svg+xml" }));
         const image = document.createElement("img");
-        image.alt = "QR code containing the signed clearance token";
+        image.alt = "QR code containing the signed short code";
         image.src = imageUrl;
         qr.dataset.imageUrl = imageUrl;
         qr.replaceChildren(image);
@@ -371,8 +374,11 @@ async function loadSlip() {
         code.hidden = false;
         slipData = data;
         document.getElementById("slip-download").hidden = false;
-        note.textContent = "Show the QR code or signed short code to office staff. It expires "
-            + new Date(data.expires_at).toLocaleString() + ".";
+        note.textContent = data.status === "CLEARED"
+            ? "All offices have signed. The QR code or short code confirms your completed clearance until "
+                + new Date(data.expires_at).toLocaleString() + "."
+            : "Your first three offices have cleared you. Show this QR code or short code to the Registrar for final sign-off; it expires "
+                + new Date(data.expires_at).toLocaleString() + ".";
     } catch (error) {
         if (error.status === 401) throw error;
         qr.hidden = true;
@@ -388,7 +394,7 @@ async function loadSlip() {
 
 /* ---------- Deadline calendar ---------- */
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const cal = { view: null, selected: null, start: null, deadline: null, skipped: new Map(), total: 0 };
+const cal = { view: null, selected: null, start: null, deadline: null, skipped: new Map(), events: [], total: 0 };
 
 function dateKey(d) {
     return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
@@ -426,13 +432,18 @@ function workingDayNumber(key) {
 
 function describeDay(key) {
     const weekend = [0, 6].indexOf(parseKey(key).getDay()) !== -1;
-    if (key === cal.deadline) return "Your clearance deadline. Everything must be cleared by the end of this day.";
-    if (isHoliday(key)) return "Holiday: " + cal.skipped.get(key) + ". Not counted as a working day.";
-    if (weekend) return "Weekend. Not counted as a working day.";
-    if (key === cal.start) return "Today. Your working days start counting from tomorrow.";
-    if (key < cal.start) return "This date has already passed.";
-    if (inWindow(key)) return "Working day " + workingDayNumber(key) + " of " + cal.total + " in your clearance window.";
-    return "After your deadline.";
+    let detail;
+    if (key === cal.deadline) detail = "Your clearance deadline. Everything must be cleared by the end of this day.";
+    else if (isHoliday(key)) detail = "Holiday: " + cal.skipped.get(key) + ". Not counted as a working day.";
+    else if (weekend) detail = "Weekend. Not counted as a working day.";
+    else if (key === cal.start) detail = "Today. Your working days start counting from tomorrow.";
+    else if (key < cal.start) detail = "This date has already passed.";
+    else if (inWindow(key)) detail = "Working day " + workingDayNumber(key) + " of " + cal.total + " in your clearance window.";
+    else detail = "After your deadline.";
+    const events = cal.events.filter(function (item) { return item.event_date === key; });
+    return events.length
+        ? events.map(function (item) { return "Event: " + item.title + (item.description ? ": " + item.description : ""); }).join(" ") + " " + detail
+        : detail;
 }
 
 function selectDay(key, keepView) {
@@ -463,6 +474,7 @@ function renderCalendar() {
         if ([0, 6].indexOf(cursor.getDay()) !== -1) button.classList.add("weekend");
         if (inWindow(key) && !cal.skipped.has(key)) button.classList.add("range");
         if (isHoliday(key)) button.classList.add("holiday");
+        if (cal.events.some(function (item) { return item.event_date === key; })) button.classList.add("event");
         if (key === today) button.classList.add("today");
         if (key === cal.deadline) button.classList.add("deadline");
         if (key === cal.selected) {
@@ -484,7 +496,9 @@ function moveMonth(step) {
 }
 
 async function loadDeadline() {
-    const data = await HubApi.deadline();
+    const results = await Promise.all([HubApi.deadline(), HubApi.events()]);
+    const data = results[0];
+    cal.events = results[1].events || [];
     cal.deadline = data.deadline;
     cal.start = data.start_date || dateKey(new Date());
     cal.total = data.working_days;
@@ -527,9 +541,78 @@ document.getElementById("cal-today").addEventListener("click", function () {
     if (cal.view) selectDay(dateKey(new Date()));
 });
 
+/* ---------- Transaction history ---------- */
+let historyRows = [];
+
+function historyWhen(value) {
+    if (!value) return "";
+    const date = new Date(String(value).replace(" ", "T") + (/[zZ]|[+-]\d\d:?\d\d$/.test(String(value)) ? "" : "Z"));
+    return isNaN(date) ? String(value) : date.toLocaleString();
+}
+
+function historyDetails(entry) {
+    const details = entry.details || {};
+    const parts = Object.entries(details)
+        .filter(function (item) { return !/(password|hash|secret|token|code)/i.test(item[0]); })
+        .map(function (item) {
+            const value = item[1] !== null && typeof item[1] === "object" ? JSON.stringify(item[1]) : String(item[1]);
+            return item[0].replace(/_/g, " ") + ": " + value;
+        });
+    if (entry.reason) parts.push(entry.reason);
+    if (entry.username) parts.push("By: " + entry.username);
+    return parts.join("; ") || "—";
+}
+
+async function loadHistory() {
+    const result = await HubApi.history();
+    historyRows = (result.entries || []).map(function (entry) {
+        return {
+            when: historyWhen(entry.created_at),
+            office: entry.office_name || "—",
+            action: entry.action,
+            details: historyDetails(entry)
+        };
+    });
+    renderHistory();
+}
+
+function renderHistory() {
+    const query = document.getElementById("history-search").value.trim().toLowerCase();
+    const body = document.getElementById("history-body");
+    body.replaceChildren();
+    const rows = historyRows.filter(function (item) {
+        return !query || (item.when + " " + item.office + " " + item.action + " " + item.details).toLowerCase().indexOf(query) !== -1;
+    });
+    rows.forEach(function (item) {
+        const row = body.insertRow();
+        addCell(row, item.when);
+        addCell(row, item.office);
+        addCell(row, item.action);
+        addCell(row, item.details);
+    });
+    if (!rows.length) emptyRow(body, 4, historyRows.length ? "No events match this search." : "No transactions have been recorded for your clearance yet.");
+}
+
+document.getElementById("history-search").addEventListener("input", renderHistory);
+document.getElementById("history-refresh").addEventListener("click", async function () {
+    try {
+        loaded.history = true;
+        await loadHistory();
+        showMessage("History refreshed.", false);
+    } catch (error) {
+        loaded.history = false;
+        if (error.status === 401) {
+            goToLogin();
+            return;
+        }
+        showMessage(error.message || "Unable to load Hub data.", true);
+    }
+});
+
 const LOADERS = {
     status: function () { return Promise.all([loadStatus(), loadSlip()]); },
-    deadline: loadDeadline
+    deadline: loadDeadline,
+    history: loadHistory
 };
 
 /* ---------- Tabs ---------- */

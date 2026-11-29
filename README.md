@@ -46,17 +46,7 @@ Use the outputs for `FLASK_SECRET_KEY`, `HUB_HMAC_SECRET`, and `HUB_SLIP_SIGNING
 
 For a deployed HTTPS installation, set `HUB_SSL_CERT` and `HUB_SSL_KEY` in `.env` to the certificate and private-key files for the deployment hostname. The server must receive both paths or it will not start. Local development uses loopback HTTP; never expose real student data through that setup. A production deployment should normally terminate TLS with a managed HTTPS reverse proxy or host certificate instead of relying on Flask's development server.
 
-### C. Add local demo records and accounts
-
-For a fictional local presentation only, set `DEMO_PASSWORD` in `.env` to a unique password of at least 12 characters. Then run:
-
-```powershell
-python python.py seed-demo
-```
-
-This creates three synthetic students and the accounts `demo.student`, `demo.library`, and `demo.admin`, all using the configured `DEMO_PASSWORD`. Student records use `.invalid` email addresses and are not real people. Remove demo accounts and records before any authorized production use.
-
-### D. Run the API and open the UI
+### C. Run the API and open the UI
 
 In one PowerShell window:
 
@@ -68,7 +58,7 @@ Always start the API with the project virtual environment. The clearance-slip QR
 
 The Python server hosts the UI and API together. Confirm `http://127.0.0.1:8000/api/health` reports a connected database, then open `http://127.0.0.1:8000/` in your browser and log in. Keep the PowerShell window open while using the Hub.
 
-To try student sign-up, start the bundled mock Registrar as described in [Registrar integration](#5-registrar-integration), then run `python python.py sync-registrar`. Select **Register an account** on the login page, enter an active student number and the matching roster name, then create a username and a password of at least 12 characters. The bundled roster includes synthetic student `2026-29417` / `Mark D. Navarro` for testing. After successful registration, return to the login form and sign in with the username and password you chose. Staff and admin accounts must be provisioned by an administrator. For the separate demo accounts, use `demo.student`, `demo.library`, or `demo.admin` with `DEMO_PASSWORD` configured before `seed-demo`. See the [user guide](docs/user-guide.md) for the full login flow.
+To try student sign-up, start the bundled mock Registrar as described in [Registrar integration](#5-registrar-integration), then run `python python.py sync-registrar`. Select **Register an account** on the login page, enter an active student number and the matching roster name, then create a username and a password of at least 12 characters. After successful registration, return to the login form and sign in with the username and password you chose. Staff and admin accounts must be provisioned by an administrator. See the [user guide](docs/user-guide.md) for the full login flow.
 
 The browser UI and API share `http://127.0.0.1:8000` by default, so no separate web server or CORS setup is needed for local use. Do not expose the Flask development server to the public internet.
 

@@ -6,13 +6,8 @@
     const form = document.getElementById("verify-form");
     const tokenInput = document.getElementById("slip-token-input");
     const codeInput = document.getElementById("slip-code-input");
-    if (!form || !tokenInput) return;
-
-    const open = document.createElement("button");
-    open.type = "button";
-    open.className = "btn btn-outline scan-open";
-    open.textContent = "Scan QR with camera";
-    form.insertBefore(open, document.getElementById("verify-btn"));
+    const openButton = document.getElementById("scan-open");
+    if (!form || !tokenInput || !openButton) return;
 
     const dialog = document.createElement("dialog");
     dialog.id = "scan-dialog";
@@ -101,7 +96,7 @@
         }
     }
 
-    open.addEventListener("click", function () { dialog.showModal(); start(); });
+    openButton.addEventListener("click", function () { dialog.showModal(); start(); });
     dialog.querySelector("#scan-close").addEventListener("click", function () { stop(); dialog.close(); });
     dialog.addEventListener("close", stop);
     window.HubScanner = { decodeCanvas: decodeCanvas, canvas: canvas, context: context };

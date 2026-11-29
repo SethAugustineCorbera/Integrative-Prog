@@ -29,6 +29,7 @@
     <nav class="navigation" id="main-navigation" aria-label="Student sections">
         <a href="#status" class="nav-link active" data-tab="status">Clearance</a>
         <a href="#deadline" class="nav-link" data-tab="deadline">Deadline</a>
+        <a href="#history" class="nav-link" data-tab="history">History</a>
         <button class="logout" id="logout-btn" type="button">Log out</button>
     </nav>
 </aside>
@@ -111,6 +112,7 @@
                         <span><i class="dot d-deadline"></i>Deadline</span>
                         <span><i class="dot d-range"></i>Your window</span>
                         <span><i class="dot d-holiday"></i>Holiday</span>
+                        <span><i class="dot d-event"></i>Event</span>
                         <span><i class="dot d-weekend"></i>Weekend</span>
                         <span><i class="dot d-today"></i>Today</span>
                     </div>
@@ -131,6 +133,24 @@
                         <ul id="skipped-list"></ul>
                     </div>
                 </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- TRANSACTION HISTORY -->
+    <section class="tab" id="tab-history" aria-labelledby="h-history" hidden>
+        <div class="panel panel-full">
+            <h2 id="h-history">Transaction History</h2>
+            <p class="panel-sub">Sign-offs, holds and slip activity on your clearance record.</p>
+            <div class="toolbar">
+                <input type="search" id="history-search" placeholder="Search office, action or details" aria-label="Search history" maxlength="80" autocomplete="off">
+                <button class="btn btn-outline" id="history-refresh" type="button">Refresh</button>
+            </div>
+            <div class="table-wrap grow">
+                <table>
+                    <thead><tr><th>When</th><th>Office</th><th>Action</th><th>Details</th></tr></thead>
+                    <tbody id="history-body"></tbody>
+                </table>
             </div>
         </div>
     </section>

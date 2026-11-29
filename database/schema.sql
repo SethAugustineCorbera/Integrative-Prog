@@ -154,6 +154,19 @@ CREATE TABLE IF NOT EXISTS student_cards (
     CONSTRAINT fk_student_cards_user FOREIGN KEY (registered_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
+CREATE TABLE IF NOT EXISTS calendar_events (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    title VARCHAR(120) NOT NULL,
+    event_date DATE NOT NULL,
+    description VARCHAR(500) NOT NULL DEFAULT '',
+    created_by BIGINT UNSIGNED NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY ix_calendar_events_date (event_date),
+    CONSTRAINT fk_calendar_events_user FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
 CREATE TABLE IF NOT EXISTS holidays (
     holiday_date DATE NOT NULL,
     local_name VARCHAR(160) NOT NULL,

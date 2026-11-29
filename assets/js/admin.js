@@ -4,7 +4,7 @@
 
 const LOGIN_URL = "../../index.html#login";
 const OFFICES = [["library", "Library"], ["student-affairs", "Student Affairs"], ["accounting", "Accounting"], ["registrar", "Registrar"]];
-const TABS = ["queue", "imports", "users", "reports", "holds", "audit", "verify", "api"];
+const TABS = ["queue", "imports", "users", "reports", "holds", "audit", "events", "verify", "api"];
 const messageBox = document.getElementById("api-message");
 const navigation = document.getElementById("main-navigation");
 const menuToggle = document.getElementById("menu-toggle");
@@ -462,6 +462,218 @@ document.querySelectorAll("[data-export]").forEach(function (button) {
     });
 });
 
+/* ---------- Calendar events ---------- */
+let calendarEvents = [];
+const EVENT_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const adminCalendar = { view: null, selected: null };
+
+function resetCalendarEventForm() {
+    document.getElementById("calendar-event-form").reset();
+    document.getElementById("calendar-event-id").value = "";
+    document.getElementById("calendar-event-save").textContent = "Add event";
+    document.getElementById("calendar-event-form-title").textContent = "Add an event";
+    document.getElementById("calendar-event-cancel").hidden = true;
+    document.getElementById("calendar-event-date").value = adminCalendar.selected || "";
+}
+
+function eventDateKey(date) {
+    return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0");
+}
+
+function eventDateFromKey(key) {
+    const parts = key.split("-").map(Number);
+    return new Date(parts[0], parts[1] - 1, parts[2]);
+}
+
+function eventLongDate(key) {
+    return eventDateFromKey(key).toLocaleDateString(undefined, {
+        weekday: "long", year: "numeric", month: "long", day: "numeric"
+    });
+}
+
+function dayEvents(key) {
+    return calendarEvents.filter(function (item) { return item.event_date === key; });
+}
+
+function renderAdminCalendar() {
+    if (!adminCalendar.view) return;
+    document.getElementById("admin-cal-title").textContent =
+        EVENT_MONTHS[adminCalendar.view.m] + " " + adminCalendar.view.y;
+    const grid = document.getElementById("admin-cal-grid");
+    grid.replaceChildren();
+    const first = new Date(adminCalendar.view.y, adminCalendar.view.m, 1);
+    const cursor = new Date(adminCalendar.view.y, adminCalendar.view.m, 1 - first.getDay());
+    const today = eventDateKey(new Date());
+    for (let i = 0; i < 42; i += 1) {
+        const key = eventDateKey(cursor);
+        const events = dayEvents(key);
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "cal-day";
+        button.textContent = String(cursor.getDate());
+        if (cursor.getMonth() !== adminCalendar.view.m) button.classList.add("out");
+        if ([0, 6].indexOf(cursor.getDay()) !== -1) button.classList.add("weekend");
+        if (events.length) button.classList.add("event");
+        if (key === today) button.classList.add("today");
+        if (key === adminCalendar.selected) {
+            button.classList.add("selected");
+            button.setAttribute("aria-pressed", "true");
+        }
+        const eventNames = events.map(function (item) { return item.title; }).join(", ");
+        button.setAttribute("aria-label", eventLongDate(key) + (eventNames ? ". Events: " + eventNames : ""));
+        button.title = eventNames || eventLongDate(key);
+        button.addEventListener("click", function () { selectAdminCalendarDay(key); });
+        grid.appendChild(button);
+        cursor.setDate(cursor.getDate() + 1);
+    }
+}
+
+function renderSelectedDayEvents() {
+    const list = document.getElementById("calendar-events-list");
+    const events = dayEvents(adminCalendar.selected);
+    list.replaceChildren();
+    events.forEach(function (item) {
+        const entry = document.createElement("li");
+        entry.className = "calendar-admin-item";
+        const content = document.createElement("div");
+        const title = document.createElement("strong");
+        title.textContent = item.title;
+        content.appendChild(title);
+        if (item.description) {
+            const details = document.createElement("p");
+            details.textContent = item.description;
+            content.appendChild(details);
+        }
+        const actions = document.createElement("div");
+        actions.className = "calendar-admin-actions";
+        actions.append(
+            actionButton("Edit", function () {
+                document.getElementById("calendar-event-id").value = item.id;
+                document.getElementById("calendar-event-title").value = item.title;
+                document.getElementById("calendar-event-date").value = item.event_date;
+                document.getElementById("calendar-event-description").value = item.description || "";
+                document.getElementById("calendar-event-save").textContent = "Save changes";
+                document.getElementById("calendar-event-form-title").textContent = "Edit event";
+                document.getElementById("calendar-event-cancel").hidden = false;
+                document.getElementById("calendar-event-title").focus();
+            }),
+            actionButton("Delete", async function () {
+                if (!window.confirm("Delete the event \"" + item.title + "\"?")) return;
+                try {
+                    await HubApi.deleteCalendarEvent(item.id);
+                    await loadCalendarEvents();
+                    showMessage("Calendar event deleted.", false);
+                } catch (error) {
+                    handleError(error);
+                }
+            })
+        );
+        entry.append(content, actions);
+        list.appendChild(entry);
+    });
+    if (!events.length) {
+        const empty = document.createElement("li");
+        empty.className = "muted";
+        empty.textContent = "No events scheduled for this day.";
+        list.appendChild(empty);
+    }
+}
+
+function selectAdminCalendarDay(key, keepView) {
+    const eventId = document.getElementById("calendar-event-id").value;
+    if (eventId && key !== adminCalendar.selected) resetCalendarEventForm();
+    adminCalendar.selected = key;
+    const date = eventDateFromKey(key);
+    if (!keepView && (date.getFullYear() !== adminCalendar.view.y || date.getMonth() !== adminCalendar.view.m)) {
+        adminCalendar.view = { y: date.getFullYear(), m: date.getMonth() };
+    }
+    if (!document.getElementById("calendar-event-id").value) {
+        document.getElementById("calendar-event-date").value = key;
+    }
+    renderAdminCalendar();
+    document.getElementById("admin-cal-day-date").textContent = eventLongDate(key);
+    const events = dayEvents(key);
+    document.getElementById("admin-cal-day-text").textContent = events.length
+        ? events.length + " event" + (events.length === 1 ? "" : "s") + " scheduled for this day."
+        : "No events are scheduled for this day.";
+    renderSelectedDayEvents();
+}
+
+async function loadCalendarEvents() {
+    const result = await HubApi.events();
+    calendarEvents = result.events || [];
+    if (!adminCalendar.view) {
+        const now = new Date();
+        adminCalendar.view = { y: now.getFullYear(), m: now.getMonth() };
+        adminCalendar.selected = eventDateKey(now);
+    }
+    selectAdminCalendarDay(adminCalendar.selected, true);
+}
+
+document.getElementById("calendar-event-form").addEventListener("submit", async function (event) {
+    event.preventDefault();
+    const eventId = document.getElementById("calendar-event-id").value;
+    const details = {
+        title: document.getElementById("calendar-event-title").value.trim(),
+        event_date: document.getElementById("calendar-event-date").value,
+        description: document.getElementById("calendar-event-description").value.trim()
+    };
+    const save = document.getElementById("calendar-event-save");
+    save.disabled = true;
+    try {
+        if (eventId) await HubApi.updateCalendarEvent(eventId, details);
+        else await HubApi.createCalendarEvent(details);
+        resetCalendarEventForm();
+        await loadCalendarEvents();
+        showMessage(eventId ? "Calendar event updated." : "Calendar event added.", false);
+    } catch (error) {
+        handleError(error);
+    } finally {
+        save.disabled = false;
+    }
+});
+
+document.getElementById("calendar-event-cancel").addEventListener("click", resetCalendarEventForm);
+document.getElementById("admin-cal-prev").addEventListener("click", function () {
+    if (!adminCalendar.view) return;
+    const next = new Date(adminCalendar.view.y, adminCalendar.view.m - 1, 1);
+    adminCalendar.view = { y: next.getFullYear(), m: next.getMonth() };
+    renderAdminCalendar();
+});
+document.getElementById("admin-cal-next").addEventListener("click", function () {
+    if (!adminCalendar.view) return;
+    const next = new Date(adminCalendar.view.y, adminCalendar.view.m + 1, 1);
+    adminCalendar.view = { y: next.getFullYear(), m: next.getMonth() };
+    renderAdminCalendar();
+});
+document.getElementById("admin-cal-today").addEventListener("click", function () {
+    const today = eventDateKey(new Date());
+    const date = eventDateFromKey(today);
+    adminCalendar.view = { y: date.getFullYear(), m: date.getMonth() };
+    selectAdminCalendarDay(today, true);
+});
+document.getElementById("calendar-event-date").addEventListener("change", function () {
+    if (!this.value) return;
+    const date = eventDateFromKey(this.value);
+    adminCalendar.view = { y: date.getFullYear(), m: date.getMonth() };
+    adminCalendar.selected = this.value;
+    renderAdminCalendar();
+    document.getElementById("admin-cal-day-date").textContent = eventLongDate(this.value);
+    const events = dayEvents(this.value);
+    document.getElementById("admin-cal-day-text").textContent = events.length
+        ? events.length + " event" + (events.length === 1 ? "" : "s") + " scheduled for this day."
+        : "No events are scheduled for this day.";
+    renderSelectedDayEvents();
+});
+document.getElementById("calendar-event-refresh").addEventListener("click", async function () {
+    try {
+        await loadCalendarEvents();
+        showMessage("Calendar events refreshed.", false);
+    } catch (error) {
+        handleError(error);
+    }
+});
+
 /* ---------- Audit log ---------- */
 let auditRows = [];
 
@@ -652,6 +864,67 @@ document.getElementById("verify-form").addEventListener("submit", async function
     }
 });
 
+document.getElementById("card-register-form").addEventListener("submit", async function (event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const cardInput = document.getElementById("card-register-id");
+    const studentInput = document.getElementById("card-register-student");
+    const button = document.getElementById("card-register-btn");
+    const status = document.getElementById("card-register-result");
+    button.disabled = true;
+    showMessage("", false);
+    try {
+        const result = await HubApi.registerCard(cardInput.value.trim(), studentInput.value.trim());
+        status.className = "muted";
+        status.textContent = result.replaced
+            ? "Card registered for " + result.student.full_name + " (" + result.student.student_number + "). The previous card was replaced."
+            : "Card registered for " + result.student.full_name + " (" + result.student.student_number + ").";
+        form.reset();
+    } catch (error) {
+        handleError(error);
+    } finally {
+        button.disabled = false;
+        cardInput.focus();
+    }
+});
+
+document.getElementById("card-lookup-form").addEventListener("submit", async function (event) {
+    event.preventDefault();
+    const cardInput = document.getElementById("card-lookup-input");
+    const button = document.getElementById("card-lookup-btn");
+    const empty = document.getElementById("card-lookup-empty");
+    const list = document.getElementById("card-lookup-list");
+    button.disabled = true;
+    showMessage("", false);
+    try {
+        const result = await HubApi.verifyCard(cardInput.value.trim());
+        const pairs = [
+            ["Student", result.student.full_name + " (" + result.student.student_number + ")"],
+            ["Overall", badge(result.overall)]
+        ];
+        result.offices.forEach(function (item) {
+            pairs.push([item.office, badge(item.status)]);
+        });
+        list.replaceChildren();
+        pairs.forEach(function (pair) {
+            const label = document.createElement("dt");
+            label.textContent = pair[0];
+            const value = document.createElement("dd");
+            if (pair[1] instanceof Node) value.appendChild(pair[1]);
+            else value.textContent = pair[1];
+            list.append(label, value);
+        });
+        list.hidden = false;
+        empty.hidden = true;
+    } catch (error) {
+        handleError(error);
+    } finally {
+        button.disabled = false;
+        cardInput.value = "";
+        cardInput.focus();
+    }
+});
+
 /* ---------- API reference ---------- */
 const API_ROWS = [
     ["GET", "/health", "Check API and database availability", "Public", "200, 500"],
@@ -661,13 +934,20 @@ const API_ROWS = [
     ["POST", "/auth/logout", "Invalidate current session", "Authenticated", "200, 401"],
     ["GET", "/students/me/clearance", "Own status per office and overall", "Student", "200, 401"],
     ["GET", "/offices/{office}/students?status=HOLD", "List students for an office", "Staff, Admin", "200, 401, 403"],
-    ["POST", "/clearance/{student_number}/{office}/signoff", "Sign off a student", "Assigned staff", "200, 400, 403, 404"],
+    ["POST", "/clearance/{student_number}/{office}/signoff", "Sign off a student; Registrar requires all other offices and a valid signed slip", "Assigned staff", "200, 400, 403, 404, 409"],
     ["POST", "/clearance/{student_number}/{office}/hold", "Put a student on hold with a reason", "Assigned staff", "200, 400, 403, 404"],
     ["GET", "/deadline", "Computed clearance deadline", "Authenticated", "200, 401"],
+    ["GET", "/events", "List events shown on the student calendar", "Authenticated", "200, 401"],
+    ["POST", "/admin/events", "Create a calendar event", "Admin", "201, 400, 403"],
+    ["PUT", "/admin/events/{event_id}", "Edit a calendar event", "Admin", "200, 400, 403, 404"],
+    ["DELETE", "/admin/events/{event_id}", "Delete a calendar event", "Admin", "200, 403, 404"],
     ["GET", "/reports/clearance?format=csv|json|xml", "Export clearance data with masked IDs", "Admin, Registrar staff", "200, 400, 403"],
     ["GET", "/slips/me", "Get own signed slip token and QR data", "Student", "200, 401"],
     ["POST", "/slips/verify", "Verify a signed slip token or short code", "Staff, Admin", "200, 400, 401"],
+    ["POST", "/cards/register", "Register or replace an RFID card for an active student", "Admin", "200, 201, 400, 403, 404, 409"],
+    ["POST", "/cards/verify", "Look up a registered card and current clearance", "Staff, Admin", "200, 400, 401, 403, 404, 409"],
     ["GET", "/audit", "View sign-off and hold history", "Admin", "200, 403"],
+    ["GET", "/history", "View own office or student transaction history", "Staff, Student", "200, 401, 403"],
     ["GET", "/imports", "View imports and reject log", "Admin", "200, 403"],
     ["POST", "/admin/import", "Upload source file and signed manifest", "Admin", "200, 400, 403"],
     ["POST", "/admin/sync-registrar", "Sync student masterlist", "Admin", "200, 403, 502, 503"],
@@ -697,7 +977,7 @@ function renderApi() {
 document.getElementById("api-search").addEventListener("input", renderApi);
 
 /* ---------- Tabs ---------- */
-const LOADERS = { queue: loadQueue, imports: loadImports, users: loadUsers, reports: loadReport, holds: loadHolds, audit: loadAudit, api: renderApi };
+const LOADERS = { queue: loadQueue, imports: loadImports, users: loadUsers, reports: loadReport, holds: loadHolds, audit: loadAudit, events: loadCalendarEvents, api: renderApi };
 
 async function showTab(name) {
     if (TABS.indexOf(name) === -1) name = "queue";
@@ -712,6 +992,9 @@ async function showTab(name) {
     menuToggle.classList.remove("open");
     menuToggle.setAttribute("aria-expanded", "false");
     showMessage("", false);
+    if (name === "verify") {
+        window.setTimeout(function () { document.getElementById("card-register-id").focus(); }, 0);
+    }
     if (!LOADERS[name] || loaded[name]) return;
     loaded[name] = true;
     try {

@@ -1,0 +1,46 @@
+DNSC E-CLEARANCE HUB - LOGIN FIX
+
+What caused the login error
+The Hub page and API could use different local addresses. For example,
+localhost:8000 and 127.0.0.1:8000 are different browser origins. The login
+request could be blocked by the browser even while the Hub health page worked.
+Also, the latest Hub was not serving the login page from its root URL even
+though the setup instructions say to open that URL. The Hub now serves its
+public login page and assets, uses the page's own address for API calls on
+port 8000, and allows both local port-8000 origins.
+
+Start the Hub
+1. Open PowerShell in C:\xampp\htdocs\Integrative-Prog.
+2. Stop any old Hub server windows with Ctrl+C. Run only one Hub server.
+3. Check that the local .env file contains:
+
+   DB_MODE=sqlite
+
+   Keep the existing DB_PATH setting. Do not run "python.py init-db" for an
+   existing installation; that command is only for a new database.
+4. Start the server:
+
+   .\.venv\Scripts\python.exe python.py serve
+
+Check that it is working
+1. Open http://127.0.0.1:8000/api/health. It should show:
+
+   {"database":"connected","status":"ok"}
+
+2. Open the app at http://127.0.0.1:8000/ (or http://localhost:8000/).
+3. Hard-refresh with Ctrl+Shift+R, then try logging in again.
+
+If login still fails
+- Check that the Hub server window is still running.
+- In PowerShell, check http://127.0.0.1:8000/api/health again.
+- If health does not say "connected", check the latest error in
+  logs\imports.log and make sure DB_MODE=sqlite and the existing DB_PATH are
+  correct.
+- If health is connected but the page still errors, open browser developer
+  tools with F12 and check the Console and Network tabs for the
+  /api/auth/login request. A 401 means the username/password was rejected;
+  a CORS or failed-fetch message usually means the page is using a stale copy
+  or a different address/port. Hard-refresh and use one of the :8000 app URLs.
+- If hard-refresh does not update the page, open developer tools, go to
+  Application > Service Workers, choose Unregister, then refresh the page.
+- Do not share your password or the contents of .env.

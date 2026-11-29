@@ -163,6 +163,20 @@ CREATE TABLE IF NOT EXISTS student_cards (
         REFERENCES users (id) ON DELETE SET NULL
 );
 
+CREATE TABLE IF NOT EXISTS calendar_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL CHECK (length(title) BETWEEN 1 AND 120),
+    event_date TEXT NOT NULL CHECK (length(event_date) = 10),
+    description TEXT NOT NULL DEFAULT '' CHECK (length(description) <= 500),
+    created_by INTEGER,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_calendar_events_user FOREIGN KEY (created_by)
+        REFERENCES users (id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS ix_calendar_events_date ON calendar_events (event_date);
+
 CREATE TABLE IF NOT EXISTS holidays (
     holiday_date TEXT NOT NULL,
     local_name TEXT NOT NULL CHECK (length(local_name) <= 160),

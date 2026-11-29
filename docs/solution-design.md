@@ -51,7 +51,7 @@ Students may register an account only when their active student number and name 
 
 ### Registrar role in clearance signing
 
-The Registrar is the identity master and final decision point in the clearance process. Staff compare a student's Student ID with the active masterlist, review the other offices' sign-off status and pending reasons, and record the Registrar decision only after required Library, Accounting, and Student Affairs requirements are cleared. Outstanding requirements remain on HOLD with their reasons visible for follow-up. Registrar clearance changes are role-protected and audited.
+The Registrar is the identity master and final decision point in the clearance process. Staff compare a student's Student ID with the active masterlist, review the other offices' sign-off status and pending reasons, and record the Registrar decision only after required Library, Accounting, and Student Affairs requirements are cleared. A HOLD or unreviewed prerequisite automatically places Registrar on HOLD; resolving it still requires a separate QR-verified Registrar sign-off. Registrar clearance changes are role-protected and audited.
 
 ## 5. Emerging technology
 

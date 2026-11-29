@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any, Callable
 from xml.etree import ElementTree
 
-from flask import Flask, Response, g, jsonify, request
+from flask import Flask, Response, g, jsonify, request, send_from_directory
 from werkzeug.exceptions import HTTPException
 
 
@@ -60,7 +60,8 @@ app.config.update(
     FRONTEND_ORIGINS=[
         origin.strip()
         for origin in os.getenv(
-            "FRONTEND_ORIGINS", "http://localhost,http://127.0.0.1"
+            "FRONTEND_ORIGINS",
+            "http://localhost,http://127.0.0.1,http://localhost:8000,http://127.0.0.1:8000",
         ).split(",")
         if origin.strip()
     ],
@@ -73,6 +74,7 @@ app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024
 SESSION_HOURS = 8
 PASSWORD_ITERATIONS = 310_000
 STUDENT_NUMBER_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{1,39}$")
+CARD_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$")
 
 
 def get_db() -> Any:
@@ -80,11 +82,27 @@ def get_db() -> Any:
         if app.config["DB_MODE"] == "sqlite":
             connection = sqlite3.connect(app.config["DB_PATH"])
             connection.row_factory = sqlite3.Row
+            connection.execute("PRAGMA foreign_keys = ON")
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS calendar_events (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    title TEXT NOT NULL CHECK (length(title) BETWEEN 1 AND 120),
+                    event_date TEXT NOT NULL CHECK (length(event_date) = 10),
+                    description TEXT NOT NULL DEFAULT '' CHECK (length(description) <= 500),
+                    created_by INTEGER,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (created_by) REFERENCES users (id) ON DELETE SET NULL
+                )"""
+            )
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS ix_calendar_events_date ON calendar_events (event_date)"
+            )
             g.db = connection
         elif app.config["DB_MODE"] == "mysql":
             import pymysql
 
-            g.db = pymysql.connect(
+            connection = pymysql.connect(
                 host=app.config["DB_HOST"],
                 port=app.config["DB_PORT"],
                 user=app.config["DB_USER"],
@@ -95,6 +113,26 @@ def get_db() -> Any:
                 connect_timeout=5,
                 autocommit=False,
             )
+            cursor = connection.cursor()
+            try:
+                cursor.execute(
+                    """CREATE TABLE IF NOT EXISTS calendar_events (
+                        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+                        title VARCHAR(120) NOT NULL,
+                        event_date DATE NOT NULL,
+                        description VARCHAR(500) NOT NULL DEFAULT '',
+                        created_by BIGINT UNSIGNED NULL,
+                        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                        PRIMARY KEY (id),
+                        KEY ix_calendar_events_date (event_date),
+                        CONSTRAINT fk_calendar_events_user FOREIGN KEY (created_by)
+                            REFERENCES users(id) ON DELETE SET NULL
+                    ) ENGINE=InnoDB"""
+                )
+            finally:
+                cursor.close()
+            g.db = connection
         else:
             raise RuntimeError("DB_MODE must be mysql or sqlite.")
     return g.db
@@ -326,7 +364,10 @@ def upsert_student(student: dict[str, Any]) -> None:
         )
 
 
-def upsert_clearance(
+SLIP_GATE_OFFICES = ("library", "accounting", "student-affairs")
+
+
+def _write_clearance_record(
     student_id: int,
     office_id: int,
     status: str,
@@ -357,6 +398,77 @@ def upsert_clearance(
         )
 
 
+def upsert_clearance(
+    student_id: int,
+    office_id: int,
+    status: str,
+    reason: str,
+    source: str,
+    updated_by: int | None,
+) -> None:
+    _write_clearance_record(
+        student_id, office_id, status, reason, source, updated_by
+    )
+    if status != "HOLD":
+        return
+    source_office = query_one(
+        "SELECT code FROM offices WHERE id = %s", (office_id,)
+    )
+    if source_office is None or source_office["code"] not in SLIP_GATE_OFFICES:
+        return
+
+    blocker = query_one(
+        """SELECT o.code
+           FROM offices AS o
+           LEFT JOIN clearance_records AS c
+             ON c.office_id = o.id AND c.student_id = %s
+           WHERE o.code IN (%s, %s, %s)
+             AND COALESCE(c.status, 'HOLD') <> 'CLEARED'
+           ORDER BY o.id LIMIT 1""",
+        (student_id, *SLIP_GATE_OFFICES),
+    )
+    if blocker is None:
+        return
+
+    registrar = query_one(
+        "SELECT id FROM offices WHERE code = %s", ("registrar",)
+    )
+    if registrar is None:
+        raise RuntimeError("Registrar office is missing from the database.")
+
+    registrar_reason = (
+        "Final sign-off is on hold until Library, Accounting, and Student Affairs are cleared."
+    )
+    existing = query_one(
+        "SELECT status, reason FROM clearance_records "
+        "WHERE student_id = %s AND office_id = %s",
+        (student_id, registrar["id"]),
+    )
+    if (
+        existing is not None
+        and existing["status"] == "HOLD"
+        and existing["reason"] == registrar_reason
+    ):
+        return
+
+    _write_clearance_record(
+        student_id,
+        registrar["id"],
+        "HOLD",
+        registrar_reason,
+        "system",
+        updated_by,
+    )
+    _insert_audit(
+        "HOLD",
+        student_id,
+        registrar["id"],
+        registrar_reason,
+        {"automatic": True, "blocked_by": blocker["code"]},
+        actor_user_id=updated_by,
+    )
+
+
 def clearance_for_student(student: dict[str, Any]) -> dict[str, Any]:
     offices = query_all(
         """SELECT o.id, o.code, o.name, o.required_for_clearance,
@@ -369,9 +481,11 @@ def clearance_for_student(student: dict[str, Any]) -> dict[str, Any]:
     )
     office_results = []
     all_cleared = bool(student["active"])
+    by_code: dict[str, str] = {}
     for office in offices:
         status = office["status"] or "HOLD"
         reason = office["reason"] or "Awaiting office review."
+        by_code[office["code"]] = status
         if office["required_for_clearance"] and status != "CLEARED":
             all_cleared = False
         office_results.append(
@@ -383,6 +497,28 @@ def clearance_for_student(student: dict[str, Any]) -> dict[str, Any]:
                 "updated_at": office["updated_at"],
             }
         )
+    blockers = [
+        office
+        for office in office_results
+        if office["office_code"] in SLIP_GATE_OFFICES and office["status"] != "CLEARED"
+    ]
+    if blockers and student["active"]:
+        registrar_result = next(
+            (office for office in office_results if office["office_code"] == "registrar"),
+            None,
+        )
+        if registrar_result is not None:
+            registrar_result["status"] = "HOLD"
+            registrar_result["reason"] = (
+                "Final sign-off is blocked until prerequisite offices clear: "
+                + "; ".join(
+                    "{}: {}".format(office["office"], office["reason"])
+                    for office in blockers
+                )
+            )
+    slip_ready = bool(student["active"]) and all(
+        by_code.get(code) == "CLEARED" for code in SLIP_GATE_OFFICES
+    )
     return {
         "student": {
             "student_number": student["student_number"],
@@ -391,8 +527,26 @@ def clearance_for_student(student: dict[str, Any]) -> dict[str, Any]:
             "year_level": student["year_level"],
         },
         "overall": "CLEARED" if all_cleared and offices else "HOLD",
+        "slip_ready": slip_ready,
         "offices": office_results,
     }
+
+
+def clearance_for_card_user(student: dict[str, Any], user: dict[str, Any]) -> dict[str, Any]:
+    result = clearance_for_student(student)
+    if user["role"] != "staff" or user.get("office_code") == "registrar":
+        return result
+
+    offices = [
+        item
+        for item in result["offices"]
+        if item["office_code"] == user.get("office_code")
+    ]
+    if not offices:
+        raise ValueError("Staff must be assigned to a valid office.")
+    result["offices"] = offices
+    result["overall"] = offices[0]["status"]
+    return result
 
 
 def mask_student_number(student_number: str) -> str:
@@ -422,14 +576,16 @@ def _insert_audit(
     office_id: int | None = None,
     reason: str | None = None,
     details: dict[str, Any] | None = None,
+    actor_user_id: int | None = None,
 ) -> None:
     user = getattr(g, "user", None)
+    actor_id = user["id"] if user else actor_user_id
     execute(
         """INSERT INTO audit_logs
            (actor_user_id, action, student_id, office_id, reason, details_json)
            VALUES (%s, %s, %s, %s, %s, %s)""",
         (
-            user["id"] if user else None,
+            actor_id,
             action,
             student_id,
             office_id,
@@ -453,6 +609,32 @@ def set_cors_headers(response: Response) -> Response:
 @app.errorhandler(HTTPException)
 def handle_http_error(error: HTTPException) -> tuple[Any, int]:
     return _error(error.description, error.code or 500, error.name.lower().replace(" ", "_"))
+
+
+@app.get("/")
+@app.get("/index.html")
+def frontend_index() -> Response:
+    return send_from_directory(str(ROOT), "index.html")
+
+
+@app.get("/manifest.webmanifest")
+def frontend_manifest() -> Response:
+    return send_from_directory(str(ROOT), "manifest.webmanifest")
+
+
+@app.get("/service-worker.js")
+def frontend_service_worker() -> Response:
+    return send_from_directory(str(ROOT), "service-worker.js")
+
+
+@app.get("/assets/<path:filename>")
+def frontend_asset(filename: str) -> Response:
+    return send_from_directory(str(ROOT / "assets"), filename)
+
+
+@app.get("/modules/<path:filename>")
+def frontend_module(filename: str) -> Response:
+    return send_from_directory(str(ROOT / "modules"), filename)
 
 
 @app.get("/api/health")
@@ -638,29 +820,118 @@ def office_students(office_name: str) -> Any:
     status = request.args.get("status", "").upper()
     if status and status not in {"HOLD", "CLEARED"}:
         return _error("status must be HOLD or CLEARED.", 400, "invalid_status")
-    sql = """SELECT s.student_number, s.full_name, s.program,
-                    COALESCE(c.status, 'HOLD') AS status,
-                    COALESCE(c.reason, 'Awaiting office review.') AS reason,
-                    c.updated_at
-             FROM students AS s
-             LEFT JOIN clearance_records AS c
-               ON c.student_id = s.id AND c.office_id = %s
-             WHERE s.active = 1"""
-    values: tuple[Any, ...] = (office["id"],)
-    if status:
+    if office["code"] == "registrar":
+        sql = """SELECT s.id AS internal_student_id, s.student_number, s.full_name,
+                        s.program, s.active,
+                        COALESCE(c.status, 'HOLD') AS status,
+                        COALESCE(c.reason, 'Awaiting office review.') AS reason,
+                        c.updated_at,
+                        EXISTS (
+                            SELECT 1
+                            FROM offices AS required_office
+                            LEFT JOIN clearance_records AS required_record
+                              ON required_record.office_id = required_office.id
+                             AND required_record.student_id = s.id
+                            WHERE required_office.code IN (%s, %s, %s)
+                              AND COALESCE(required_record.status, 'HOLD') <> 'CLEARED'
+                        ) AS registrar_blocked
+                 FROM students AS s
+                 LEFT JOIN clearance_records AS c
+                   ON c.student_id = s.id AND c.office_id = %s
+                 WHERE s.active = 1"""
+        values: tuple[Any, ...] = (*SLIP_GATE_OFFICES, office["id"])
+    else:
+        sql = """SELECT s.student_number, s.full_name, s.program, s.active,
+                        COALESCE(c.status, 'HOLD') AS status,
+                        COALESCE(c.reason, 'Awaiting office review.') AS reason,
+                        c.updated_at
+                 FROM students AS s
+                 LEFT JOIN clearance_records AS c
+                   ON c.student_id = s.id AND c.office_id = %s
+                 WHERE s.active = 1"""
+        values = (office["id"],)
+    if status and office["code"] != "registrar":
         sql += " AND COALESCE(c.status, 'HOLD') = %s"
         values += (status,)
     sql += " ORDER BY s.student_number"
+    students = query_all(sql, values)
+    if office["code"] == "registrar":
+        for student in students:
+            if student.pop("registrar_blocked"):
+                student["status"] = "HOLD"
+                student["reason"] = (
+                    "Final sign-off is blocked until Library, Accounting, and "
+                    "Student Affairs are cleared."
+                )
+            student.pop("internal_student_id", None)
+        if status:
+            students = [student for student in students if student["status"] == status]
     return jsonify(
         {
             "office": {"code": office["code"], "name": office["name"]},
-            "students": query_all(sql, values),
+            "students": students,
         }
     )
 
 
+def _registrar_slip_error(
+    student: dict[str, Any], code: Any, token: Any
+) -> tuple[str, int, str] | None:
+    if not code and not token:
+        return (
+            "The Registrar requires a verified QR code or signed short code.",
+            409,
+            "registrar_slip_required",
+        )
+    if bool(code) == bool(token):
+        return ("Provide exactly one QR token or signed short code.", 409, "invalid_registrar_slip")
+    if not student["active"]:
+        return ("An inactive student cannot receive final Registrar clearance.", 409, "student_inactive")
+    if not clearance_for_student(student)["slip_ready"]:
+        return (
+            "Library, Accounting, and Student Affairs must all sign off before Registrar can sign.",
+            409,
+            "offices_not_cleared",
+        )
+
+    if code:
+        if not isinstance(code, str) or not re.fullmatch(r"ECH-[A-Z0-9]{6,12}", code.strip().upper()):
+            return ("The signed short code is malformed.", 409, "invalid_registrar_slip")
+        slip = query_one(
+            "SELECT * FROM clearance_slips WHERE public_code = %s",
+            (code.strip().upper(),),
+        )
+    else:
+        if not isinstance(token, str) or len(token) > 512 or "." not in token:
+            return ("The signed QR token is malformed.", 409, "invalid_registrar_slip")
+        slip = query_one(
+            "SELECT * FROM clearance_slips WHERE token_hash = %s",
+            (_token_digest(token),),
+        )
+
+    if slip is None or not _verify_slip_signature(
+        str(slip["payload_json"]), str(slip["signature"])
+    ):
+        return ("The slip is unknown or its signature is invalid.", 409, "invalid_registrar_slip")
+    if slip["student_id"] != student["id"]:
+        return ("This signed slip belongs to a different student.", 409, "slip_student_mismatch")
+    expiry = slip["expires_at"]
+    if isinstance(expiry, str):
+        expiry = datetime.fromisoformat(expiry.replace("Z", "+00:00"))
+    if expiry.tzinfo is None:
+        expiry = expiry.replace(tzinfo=timezone.utc)
+    if slip["revoked_at"] or expiry <= datetime.now(timezone.utc):
+        return ("The signed slip is expired or revoked.", 409, "invalid_registrar_slip")
+    return None
+
+
 def _change_clearance(
-    student_number: str, office_name: str, status: str, reason: str
+    student_number: str,
+    office_name: str,
+    status: str,
+    reason: str,
+    slip_code: Any = None,
+    slip_token: Any = None,
 ) -> Any:
     student = _find_student(student_number)
     office = _find_office(office_name)
@@ -668,6 +939,10 @@ def _change_clearance(
         return _error("Student or office was not found.", 404, "record_not_found")
     if g.user["role"] != "staff" or g.user["office_id"] != office["id"]:
         return _error("Only staff assigned to this office can update its clearance.", 403, "office_forbidden")
+    if status == "CLEARED" and office["code"] == "registrar":
+        slip_error = _registrar_slip_error(student, slip_code, slip_token)
+        if slip_error:
+            return _error(*slip_error)
     upsert_clearance(
         student["id"], office["id"], status, reason, "staff", g.user["id"]
     )
@@ -691,13 +966,20 @@ def _change_clearance(
 @app.post("/api/clearance/<student_number>/<office_name>/signoff")
 @require_roles("staff")
 def sign_off(student_number: str, office_name: str) -> Any:
-    body = _json_body({"reason"})
+    body = _json_body({"reason", "code", "token"})
     if body is None:
         return _error("Send a JSON object containing a reason.", 400, "invalid_body")
     reason = _required_text(body, "reason", 500)
     if reason is None:
         return _error("A reason between 1 and 500 characters is required.", 400, "invalid_reason")
-    return _change_clearance(student_number, office_name, "CLEARED", reason)
+    return _change_clearance(
+        student_number,
+        office_name,
+        "CLEARED",
+        reason,
+        body.get("code"),
+        body.get("token"),
+    )
 
 
 @app.post("/api/clearance/<student_number>/<office_name>/hold")
@@ -802,6 +1084,96 @@ def deadline() -> Any:
     )
 
 
+def _event_fields(body: dict[str, Any]) -> tuple[str, str, str] | None:
+    title = _required_text(body, "title", 120)
+    event_date = _required_text(body, "event_date", 10)
+    description = body.get("description", "")
+    if title is None or event_date is None or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", event_date):
+        return None
+    try:
+        date.fromisoformat(event_date)
+    except ValueError:
+        return None
+    if not isinstance(description, str) or len(description.strip()) > 500:
+        return None
+    return title, event_date, description.strip()
+
+
+@app.get("/api/events")
+@require_roles("student", "staff", "admin")
+def calendar_events() -> Any:
+    events = query_all(
+        """SELECT id, title, event_date, description, created_at, updated_at
+           FROM calendar_events ORDER BY event_date, title, id"""
+    )
+    for event in events:
+        event["event_date"] = str(event["event_date"])
+    return jsonify({"events": events})
+
+
+@app.post("/api/admin/events")
+@require_roles("admin")
+def create_calendar_event() -> Any:
+    body = _json_body({"title", "event_date", "description"})
+    if body is None:
+        return _error("Send a JSON object with title, event_date, and optional description.", 400, "invalid_body")
+    fields = _event_fields(body)
+    if fields is None:
+        return _error("Enter a title, a valid YYYY-MM-DD event date, and a description of at most 500 characters.", 400, "invalid_event")
+    event_id = execute(
+        """INSERT INTO calendar_events (title, event_date, description, created_by)
+           VALUES (%s, %s, %s, %s)""",
+        (*fields, g.user["id"]),
+    )
+    commit()
+    event = query_one(
+        """SELECT id, title, event_date, description, created_at, updated_at
+           FROM calendar_events WHERE id = %s""",
+        (event_id,),
+    )
+    event["event_date"] = str(event["event_date"])
+    return jsonify({"event": event}), 201
+
+
+@app.put("/api/admin/events/<int:event_id>")
+@require_roles("admin")
+def update_calendar_event(event_id: int) -> Any:
+    body = _json_body({"title", "event_date", "description"})
+    if body is None:
+        return _error("Send a JSON object with title, event_date, and optional description.", 400, "invalid_body")
+    fields = _event_fields(body)
+    if fields is None:
+        return _error("Enter a title, a valid YYYY-MM-DD event date, and a description of at most 500 characters.", 400, "invalid_event")
+    existing = query_one("SELECT id FROM calendar_events WHERE id = %s", (event_id,))
+    if existing is None:
+        return _error("Calendar event was not found.", 404, "event_not_found")
+    execute(
+        """UPDATE calendar_events
+           SET title = %s, event_date = %s, description = %s, updated_at = CURRENT_TIMESTAMP
+           WHERE id = %s""",
+        (*fields, event_id),
+    )
+    commit()
+    event = query_one(
+        """SELECT id, title, event_date, description, created_at, updated_at
+           FROM calendar_events WHERE id = %s""",
+        (event_id,),
+    )
+    event["event_date"] = str(event["event_date"])
+    return jsonify({"event": event})
+
+
+@app.delete("/api/admin/events/<int:event_id>")
+@require_roles("admin")
+def delete_calendar_event(event_id: int) -> Any:
+    existing = query_one("SELECT id FROM calendar_events WHERE id = %s", (event_id,))
+    if existing is None:
+        return _error("Calendar event was not found.", 404, "event_not_found")
+    execute("DELETE FROM calendar_events WHERE id = %s", (event_id,))
+    commit()
+    return jsonify({"message": "Calendar event deleted."})
+
+
 def _report_rows() -> list[dict[str, Any]]:
     students = query_all(
         "SELECT id, student_number, full_name, program, year_level, active "
@@ -881,34 +1253,73 @@ def my_slip() -> Any:
     if student is None:
         return _error("Student record was not found.", 404, "student_not_found")
     status = clearance_for_student(student)
-    if status["overall"] != "CLEARED":
-        return _error("A clearance slip is available only after every required office clears the student.", 409, "not_cleared")
+    if not status["slip_ready"]:
+        return _error(
+            "A clearance slip is available only after Library, Accounting, and Student Affairs have signed you off.",
+            409,
+            "not_cleared",
+        )
     now = datetime.now(timezone.utc)
-    expires = now + timedelta(days=30)
-    payload = {
-        "student_id": student["id"],
-        "issued_at": int(now.timestamp()),
-        "expires_at": int(expires.timestamp()),
-        "jti": uuid.uuid4().hex,
-    }
-    token, payload_json, signature = _encode_slip(payload)
-    public_code = "ECH-" + secrets.token_urlsafe(6).replace("-", "").replace("_", "").upper()
-    execute(
-        """INSERT INTO clearance_slips
-           (public_code, token_hash, payload_json, signature, student_id, issued_at, expires_at)
-           VALUES (%s, %s, %s, %s, %s, %s, %s)""",
-        (
-            public_code,
-            _token_digest(token),
-            payload_json,
-            signature,
-            student["id"],
-            now.replace(tzinfo=None).strftime("%Y-%m-%d %H:%M:%S"),
-            expires.replace(tzinfo=None).strftime("%Y-%m-%d %H:%M:%S"),
-        ),
+    now_db = now.replace(tzinfo=None).strftime("%Y-%m-%d %H:%M:%S")
+    existing = query_one(
+        """SELECT public_code, token_hash, payload_json, signature, issued_at, expires_at
+           FROM clearance_slips
+           WHERE student_id = %s AND revoked_at IS NULL AND expires_at > %s
+           ORDER BY expires_at DESC LIMIT 1""",
+        (student["id"], now_db),
     )
-    _insert_audit("SLIP_ISSUED", student["id"], details={"code": public_code})
-    commit()
+    if existing is not None:
+        payload = json.loads(existing["payload_json"])
+        payload_part = base64.urlsafe_b64encode(
+            json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).rstrip(b"=").decode("ascii")
+        token = payload_part + "." + str(existing["signature"])
+        if (
+            not _verify_slip_signature(str(existing["payload_json"]), str(existing["signature"]))
+            or not hmac.compare_digest(_token_digest(token), str(existing["token_hash"]))
+        ):
+            return _error(
+                "The stored clearance slip could not be verified. Contact an administrator.",
+                500,
+                "invalid_stored_slip",
+            )
+        public_code = existing["public_code"]
+        issued = existing["issued_at"]
+        expires = existing["expires_at"]
+        if isinstance(issued, str):
+            issued = datetime.fromisoformat(issued.replace("Z", "+00:00"))
+        if isinstance(expires, str):
+            expires = datetime.fromisoformat(expires.replace("Z", "+00:00"))
+        if issued.tzinfo is None:
+            issued = issued.replace(tzinfo=timezone.utc)
+        if expires.tzinfo is None:
+            expires = expires.replace(tzinfo=timezone.utc)
+    else:
+        expires = now + timedelta(days=30)
+        payload = {
+            "student_id": student["id"],
+            "issued_at": int(now.timestamp()),
+            "expires_at": int(expires.timestamp()),
+            "jti": uuid.uuid4().hex,
+        }
+        token, payload_json, signature = _encode_slip(payload)
+        public_code = "ECH-" + secrets.token_urlsafe(6).replace("-", "").replace("_", "").upper()
+        execute(
+            """INSERT INTO clearance_slips
+               (public_code, token_hash, payload_json, signature, student_id, issued_at, expires_at)
+               VALUES (%s, %s, %s, %s, %s, %s, %s)""",
+            (
+                public_code,
+                _token_digest(token),
+                payload_json,
+                signature,
+                student["id"],
+                now_db,
+                expires.replace(tzinfo=None).strftime("%Y-%m-%d %H:%M:%S"),
+            ),
+        )
+        _insert_audit("SLIP_ISSUED", student["id"], details={"code": public_code})
+        commit()
     return jsonify(
         {
             "student": {
@@ -919,8 +1330,8 @@ def my_slip() -> Any:
             "status": status["overall"],
             "public_code": public_code,
             "signed_token": token,
-            "qr_svg": _slip_qr_svg(token),
-            "issued_at": now.isoformat(),
+            "qr_svg": _slip_qr_svg(public_code),
+            "issued_at": issued.isoformat() if existing is not None else now.isoformat(),
             "expires_at": expires.isoformat(),
         }
     )
@@ -1006,7 +1417,7 @@ def verify_slip() -> Any:
             "public_code": slip["public_code"],
             "student": {
                 "full_name": slip["full_name"],
-                "student_number": mask_student_number(slip["student_number"]),
+                "student_number": slip["student_number"],
             },
             "overall": clearance["overall"],
             "expires_at": expiry.isoformat(),
@@ -1014,18 +1425,117 @@ def verify_slip() -> Any:
     )
 
 
-@app.get("/api/audit")
+@app.post("/api/cards/register")
 @require_roles("admin")
-def audit_log() -> Any:
-    entries = query_all(
-        """SELECT a.id, a.action, a.reason, a.details_json, a.created_at,
-                  u.username, s.student_number, o.name AS office_name
-           FROM audit_logs AS a
-           LEFT JOIN users AS u ON u.id = a.actor_user_id
-           LEFT JOIN students AS s ON s.id = a.student_id
-           LEFT JOIN offices AS o ON o.id = a.office_id
-           ORDER BY a.created_at DESC, a.id DESC LIMIT 500"""
+def register_card() -> Any:
+    body = _json_body({"card_id", "student_number"})
+    if body is None:
+        return _error(
+            "Send a JSON object containing card_id and student_number only.",
+            400,
+            "invalid_body",
+        )
+    card_id = _required_text(body, "card_id", 128)
+    student_number = _required_text(body, "student_number", 40)
+    if card_id is None or not CARD_ID_PATTERN.fullmatch(card_id):
+        return _error("Card ID contains invalid characters or is too long.", 400, "invalid_card")
+    if student_number is None:
+        return _error("A student number is required.", 400, "invalid_student_number")
+
+    student = _find_student(student_number)
+    if student is None:
+        return _error("Student record was not found.", 404, "student_not_found")
+    if not student["active"]:
+        return _error("Cards can only be registered to active students.", 409, "student_inactive")
+
+    card_id = card_id.upper()
+    assigned_card = query_one(
+        "SELECT student_id FROM student_cards WHERE card_id = %s",
+        (card_id,),
     )
+    if assigned_card is not None and assigned_card["student_id"] != student["id"]:
+        return _error("This card is already assigned to another student.", 409, "card_assigned")
+
+    current_card = query_one(
+        "SELECT card_id FROM student_cards WHERE student_id = %s",
+        (student["id"],),
+    )
+    replaced = current_card is not None and current_card["card_id"].upper() != card_id
+
+    integrity_errors: tuple[type[BaseException], ...] = (sqlite3.IntegrityError,)
+    if app.config["DB_MODE"] == "mysql":
+        import pymysql
+
+        integrity_errors += (pymysql.err.IntegrityError,)
+    try:
+        if current_card is None:
+            execute(
+                """INSERT INTO student_cards (card_id, student_id, registered_by)
+                   VALUES (%s, %s, %s)""",
+                (card_id, student["id"], g.user["id"]),
+            )
+        else:
+            execute(
+                """UPDATE student_cards
+                   SET card_id = %s, registered_by = %s, updated_at = CURRENT_TIMESTAMP
+                   WHERE student_id = %s""",
+                (card_id, g.user["id"], student["id"]),
+            )
+        commit()
+    except integrity_errors:
+        rollback()
+        return _error(
+            "The card assignment changed during registration. Check the student and retry.",
+            409,
+            "card_conflict",
+        )
+
+    return (
+        jsonify(
+            {
+                "student": {
+                    "student_number": student["student_number"],
+                    "full_name": student["full_name"],
+                },
+                "replaced": replaced,
+            }
+        ),
+        200 if current_card is not None else 201,
+    )
+
+
+@app.post("/api/cards/verify")
+@require_roles("staff", "admin")
+def verify_card() -> Any:
+    body = _json_body({"card_id"})
+    if body is None:
+        return _error("Send a JSON object containing card_id only.", 400, "invalid_body")
+    card_id = _required_text(body, "card_id", 128)
+    if card_id is None or not CARD_ID_PATTERN.fullmatch(card_id):
+        return _error("Card ID contains invalid characters or is too long.", 400, "invalid_card")
+
+    student = query_one(
+        """SELECT s.id, s.student_number, s.full_name, s.program,
+                  s.year_level, s.active
+           FROM student_cards AS c
+           JOIN students AS s ON s.id = c.student_id
+           WHERE c.card_id = %s""",
+        (card_id.upper(),),
+    )
+    if student is None:
+        return _error("This card is not registered.", 404, "card_not_found")
+    if not student["active"]:
+        return _error("This card belongs to an inactive student.", 409, "student_inactive")
+    try:
+        clearance = clearance_for_card_user(student, g.user)
+    except ValueError as error:
+        return _error(str(error), 403, "office_forbidden")
+    return jsonify({"matched": True, **clearance})
+
+
+def _serialize_audit_entries(
+    entries: list[dict[str, Any]], *, mask_students: bool = True
+) -> list[dict[str, Any]]:
     for entry in entries:
         details = entry.pop("details_json", None)
         if isinstance(details, str):
@@ -1042,9 +1552,63 @@ def audit_log() -> Any:
             if isinstance(details, dict)
             else {}
         )
-        if entry["student_number"]:
+        if mask_students and entry.get("student_number"):
             entry["student_number"] = mask_student_number(entry["student_number"])
-    return jsonify({"entries": entries})
+    return entries
+
+
+@app.get("/api/audit")
+@require_roles("admin")
+def audit_log() -> Any:
+    entries = query_all(
+        """SELECT a.id, a.action, a.reason, a.details_json, a.created_at,
+                  u.username, s.student_number, s.full_name, o.name AS office_name
+           FROM audit_logs AS a
+           LEFT JOIN users AS u ON u.id = a.actor_user_id
+           LEFT JOIN students AS s ON s.id = a.student_id
+           LEFT JOIN offices AS o ON o.id = a.office_id
+           ORDER BY a.created_at DESC, a.id DESC LIMIT 500"""
+    )
+    return jsonify({"entries": _serialize_audit_entries(entries)})
+
+
+@app.get("/api/history")
+@require_roles("staff", "student")
+def transaction_history() -> Any:
+    """Staff see sign-off/hold activity for their office; students see their own clearance events."""
+    if g.user["role"] == "staff":
+        office_id = g.user.get("office_id")
+        if office_id is None:
+            return _error("Your account is not linked to an office.", 403, "forbidden")
+        entries = query_all(
+            """SELECT a.id, a.action, a.reason, a.details_json, a.created_at,
+                      u.username, s.student_number, s.full_name, o.name AS office_name
+               FROM audit_logs AS a
+               LEFT JOIN users AS u ON u.id = a.actor_user_id
+               LEFT JOIN students AS s ON s.id = a.student_id
+               LEFT JOIN offices AS o ON o.id = a.office_id
+               WHERE a.office_id = %s AND a.action IN ('SIGN_OFF', 'HOLD')
+               ORDER BY a.created_at DESC, a.id DESC LIMIT 500""",
+            (office_id,),
+        )
+        return jsonify({"entries": _serialize_audit_entries(entries, mask_students=True)})
+
+    student_id = g.user.get("student_id")
+    if student_id is None:
+        return _error("Your account is not linked to a student record.", 403, "forbidden")
+    entries = query_all(
+        """SELECT a.id, a.action, a.reason, a.details_json, a.created_at,
+                  u.username, s.student_number, s.full_name, o.name AS office_name
+           FROM audit_logs AS a
+           LEFT JOIN users AS u ON u.id = a.actor_user_id
+           LEFT JOIN students AS s ON s.id = a.student_id
+           LEFT JOIN offices AS o ON o.id = a.office_id
+           WHERE a.student_id = %s
+             AND a.action IN ('SIGN_OFF', 'HOLD', 'SLIP_ISSUED', 'SLIP_VERIFIED')
+           ORDER BY a.created_at DESC, a.id DESC LIMIT 500""",
+        (student_id,),
+    )
+    return jsonify({"entries": _serialize_audit_entries(entries, mask_students=False)})
 
 
 @app.get("/api/imports")
@@ -1103,23 +1667,52 @@ def sync_registrar() -> Any:
         for student in students:
             upsert_student(student)
             saved_student = _find_student(student["student_number"])
-            if saved_student is not None:
-                status = "CLEARED" if student["active"] else "HOLD"
-                reason = "Active in Registrar masterlist." if student["active"] else "Inactive or on leave in Registrar masterlist."
-                upsert_clearance(
-                    saved_student["id"],
-                    registrar_office["id"],
-                    status,
-                    reason,
-                    "registrar",
-                    g.user["id"],
-                )
+            if saved_student is None:
+                continue
+            _sync_registrar_clearance(
+                saved_student["id"],
+                registrar_office["id"],
+                bool(student["active"]),
+                g.user["id"],
+            )
         _insert_audit("IMPORT", details={"source": "registrar", "count": len(students)})
         commit()
     except IntegrationError as error:
         rollback()
         return _error(str(error), error.status_code, "registrar_service_error")
     return jsonify({"synchronized": len(students)})
+
+
+def _sync_registrar_clearance(
+    student_id: int, office_id: int, active: bool, updated_by: int | None
+) -> None:
+    """Keep inactive students on HOLD. Never auto-clear Registrar; final sign-off is manual after slip check."""
+    existing = query_one(
+        "SELECT status, reason FROM clearance_records WHERE student_id = %s AND office_id = %s",
+        (student_id, office_id),
+    )
+    if not active:
+        upsert_clearance(
+            student_id,
+            office_id,
+            "HOLD",
+            "Inactive or on leave in Registrar masterlist.",
+            "registrar",
+            updated_by,
+        )
+        return
+    if existing is None or (
+        existing["status"] == "HOLD"
+        and re.search(r"inactive|on leave", str(existing.get("reason") or ""), re.I)
+    ):
+        upsert_clearance(
+            student_id,
+            office_id,
+            "HOLD",
+            "Awaiting final sign-off after office clearance and slip verification.",
+            "registrar",
+            updated_by,
+        )
 
 
 @app.get("/api/admin/hold-summary")

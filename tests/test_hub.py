@@ -113,6 +113,23 @@ CREATE TABLE clearance_slips (
     expires_at TEXT NOT NULL,
     revoked_at TEXT
 );
+CREATE TABLE student_cards (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    card_id TEXT NOT NULL UNIQUE,
+    student_id INTEGER NOT NULL UNIQUE,
+    registered_by INTEGER,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE calendar_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    event_date TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    created_by INTEGER,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
 CREATE TABLE holidays (
     holiday_date TEXT NOT NULL,
     local_name TEXT NOT NULL,
@@ -149,7 +166,11 @@ class HubTestCase(unittest.TestCase):
             SECRET_KEY="test-flask-secret-123456789012345678901234",
             CLEARANCE_WORKING_DAYS=2,
             HOLIDAYS_COUNTRY="PH",
-            FRONTEND_ORIGINS=["http://localhost"],
+            FRONTEND_ORIGINS=[
+                "http://localhost",
+                "http://localhost:8000",
+                "http://127.0.0.1:8000",
+            ],
             REGISTRAR_API_URL="",
             REGISTRAR_API_KEY="",
             DROP_FOLDER=str(Path(self.temp_dir.name) / "drop"),
@@ -186,12 +207,19 @@ class HubTestCase(unittest.TestCase):
             held_student = hub.query_one(
                 "SELECT id FROM students WHERE student_number = %s", ("2023-0002-14",)
             )
-            offices = hub.query_all("SELECT id, code FROM offices")
+            offices = hub.query_all(
+                """SELECT id, code FROM offices
+                   ORDER BY CASE WHEN code = 'registrar' THEN 1 ELSE 0 END, id"""
+            )
             for office in offices:
                 hub.upsert_clearance(
                     student["id"], office["id"], "CLEARED", "Verified.", "test", None
                 )
-                status = "HOLD" if office["code"] == "library" else "CLEARED"
+                status = (
+                    "HOLD"
+                    if office["code"] in {"library", "registrar"}
+                    else "CLEARED"
+                )
                 hub.upsert_clearance(
                     held_student["id"], office["id"], status, "Test record.", "test", None
                 )
@@ -588,6 +616,133 @@ class ApiTests(HubTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.get_json()["database"], "connected")
 
+    def test_calendar_events_can_be_created_edited_listed_and_deleted(self) -> None:
+        admin_headers = {"Authorization": "Bearer " + self.login("test.admin")}
+        created = self.client.post(
+            "/api/admin/events",
+            json={
+                "title": "Enrollment day",
+                "event_date": "2026-08-10",
+                "description": "First-year students",
+            },
+            headers=admin_headers,
+        )
+        self.assertEqual(created.status_code, 201)
+        event_id = created.get_json()["event"]["id"]
+
+        student_headers = {"Authorization": "Bearer " + self.login()}
+        visible = self.client.get("/api/events", headers=student_headers)
+        self.assertEqual(visible.status_code, 200)
+        self.assertEqual(visible.get_json()["events"][0]["title"], "Enrollment day")
+
+        edited = self.client.put(
+            "/api/admin/events/{}".format(event_id),
+            json={
+                "title": "Updated enrollment day",
+                "event_date": "2026-08-11",
+                "description": "",
+            },
+            headers=admin_headers,
+        )
+        self.assertEqual(edited.status_code, 200)
+        self.assertEqual(edited.get_json()["event"]["event_date"], "2026-08-11")
+
+        removed = self.client.delete(
+            "/api/admin/events/{}".format(event_id), headers=admin_headers
+        )
+        self.assertEqual(removed.status_code, 200)
+        self.assertEqual(
+            self.client.get("/api/events", headers=student_headers).get_json()["events"],
+            [],
+        )
+
+    def test_calendar_events_reject_invalid_dates_and_non_admin_writes(self) -> None:
+        staff_headers = {"Authorization": "Bearer " + self.login("test.library")}
+        forbidden = self.client.post(
+            "/api/admin/events",
+            json={"title": "Event", "event_date": "2026-01-01"},
+            headers=staff_headers,
+        )
+        self.assertEqual(forbidden.status_code, 403)
+
+        admin_headers = {"Authorization": "Bearer " + self.login("test.admin")}
+        invalid = self.client.post(
+            "/api/admin/events",
+            json={"title": "Event", "event_date": "2026-02-30"},
+            headers=admin_headers,
+        )
+        self.assertEqual(invalid.status_code, 400)
+
+    def test_active_registrar_sync_keeps_final_signoff_pending(self) -> None:
+        with hub.app.app_context():
+            hub.upsert_student(
+                {
+                    "student_number": "2023-0003-14",
+                    "full_name": "Pending Registrar",
+                    "program": "BSIT",
+                    "year_level": 1,
+                    "active": 1,
+                }
+            )
+            student = hub.query_one(
+                "SELECT id FROM students WHERE student_number = %s",
+                ("2023-0003-14",),
+            )
+            registrar = hub.query_one(
+                "SELECT id FROM offices WHERE code = %s", ("registrar",)
+            )
+            hub._sync_registrar_clearance(student["id"], registrar["id"], True, None)
+            hub.commit()
+            status = hub.query_one(
+                """SELECT status, reason FROM clearance_records
+                   WHERE student_id = %s AND office_id = %s""",
+                (student["id"], registrar["id"]),
+            )
+        self.assertEqual(status["status"], "HOLD")
+        self.assertIn("Awaiting final sign-off", status["reason"])
+
+    def test_hub_serves_login_page_and_public_assets_without_exposing_private_files(
+        self,
+    ) -> None:
+        home = self.client.get("/")
+        self.assertEqual(home.status_code, 200)
+        self.assertIn("DNSC e-Clearance Hub", home.get_data(as_text=True))
+        home.close()
+
+        api_client = self.client.get("/assets/js/api.js")
+        self.assertEqual(api_client.status_code, 200)
+        self.assertIn(
+            'window.location.port === "8000"', api_client.get_data(as_text=True)
+        )
+        api_client.close()
+
+        for page, required_form in [
+            ("/modules/admin/admin.html", 'id="card-register-form"'),
+            ("/modules/registrar/registrar.html", 'id="card-lookup-form"'),
+            ("/modules/library/library.html", 'id="card-lookup-form"'),
+            ("/modules/accounting/accounting.html", 'id="card-lookup-form"'),
+            ("/modules/student-affairs/student-affairs.html", 'id="card-lookup-form"'),
+        ]:
+            response = self.client.get(page)
+            self.assertEqual(response.status_code, 200)
+            self.assertIn(required_form, response.get_data(as_text=True))
+            self.assertIn('id="scan-open"', response.get_data(as_text=True))
+            response.close()
+
+        admin_page = self.client.get("/modules/admin/admin.html")
+        admin_html = admin_page.get_data(as_text=True)
+        self.assertIn('id="calendar-event-form"', admin_html)
+        self.assertIn('class="deadline-layout"', admin_html)
+        self.assertIn('id="admin-cal-grid"', admin_html)
+        admin_page.close()
+        registrar_page = self.client.get("/modules/registrar/registrar.html")
+        self.assertIn('id="verify-continue"', registrar_page.get_data(as_text=True))
+        self.assertIn('id="sign-token"', registrar_page.get_data(as_text=True))
+        registrar_page.close()
+
+        self.assertEqual(self.client.get("/.env").status_code, 404)
+        self.assertEqual(self.client.get("/hub.py").status_code, 404)
+
     def test_protected_route_rejects_missing_token(self) -> None:
         self.assertEqual(self.client.get("/api/students/me/clearance").status_code, 401)
 
@@ -750,6 +905,149 @@ class ApiTests(HubTestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.get_json()["office"]["code"], "library")
+        self.assertIn("active", response.get_json()["students"][0])
+
+    def test_each_office_queue_includes_all_active_students_and_status(self) -> None:
+        with hub.app.app_context():
+            hub.create_user(
+                "test.accounting", PASSWORD, "staff", office_name="accounting"
+            )
+            hub.create_user(
+                "test.affairs", PASSWORD, "staff", office_name="student-affairs"
+            )
+        for office in ("library", "accounting", "student-affairs", "registrar"):
+            token = self.login("test." + ("affairs" if office == "student-affairs" else office))
+            response = self.client.get(
+                "/api/offices/{}/students".format(office),
+                headers={"Authorization": "Bearer " + token},
+            )
+            self.assertEqual(response.status_code, 200)
+            students = response.get_json()["students"]
+            self.assertEqual(len(students), 2)
+            self.assertTrue(all("status" in item and "active" in item for item in students))
+
+    def test_admin_registers_replaces_and_verifies_a_student_card(self) -> None:
+        admin_token = self.login("test.admin")
+        admin_headers = {"Authorization": "Bearer " + admin_token}
+        registered = self.client.post(
+            "/api/cards/register",
+            json={"card_id": "04-A1-B2", "student_number": "2023-0001-14"},
+            headers=admin_headers,
+        )
+        self.assertEqual(registered.status_code, 201)
+        self.assertFalse(registered.get_json()["replaced"])
+
+        library_token = self.login("test.library")
+        verified = self.client.post(
+            "/api/cards/verify",
+            json={"card_id": "04-a1-b2"},
+            headers={"Authorization": "Bearer " + library_token},
+        )
+        self.assertEqual(verified.status_code, 200)
+        self.assertTrue(verified.get_json()["matched"])
+        self.assertEqual(
+            verified.get_json()["student"]["student_number"], "2023-0001-14"
+        )
+        self.assertEqual(
+            [item["office_code"] for item in verified.get_json()["offices"]],
+            ["library"],
+        )
+
+        replacement = self.client.post(
+            "/api/cards/register",
+            json={"card_id": "04-C3-D4", "student_number": "2023-0001-14"},
+            headers=admin_headers,
+        )
+        self.assertEqual(replacement.status_code, 200)
+        self.assertTrue(replacement.get_json()["replaced"])
+        old_card = self.client.post(
+            "/api/cards/verify",
+            json={"card_id": "04-A1-B2"},
+            headers={"Authorization": "Bearer " + library_token},
+        )
+        self.assertEqual(old_card.status_code, 404)
+
+    def test_card_cannot_be_assigned_to_two_students(self) -> None:
+        token = self.login("test.admin")
+        headers = {"Authorization": "Bearer " + token}
+        first = self.client.post(
+            "/api/cards/register",
+            json={"card_id": "CARD-ONE", "student_number": "2023-0001-14"},
+            headers=headers,
+        )
+        second = self.client.post(
+            "/api/cards/register",
+            json={"card_id": "CARD-ONE", "student_number": "2023-0002-14"},
+            headers=headers,
+        )
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(second.status_code, 409)
+
+    def test_card_routes_enforce_roles_and_active_student_requirement(self) -> None:
+        staff_token = self.login("test.library")
+        staff_headers = {"Authorization": "Bearer " + staff_token}
+        forbidden = self.client.post(
+            "/api/cards/register",
+            json={"card_id": "CARD-ROLE", "student_number": "2023-0001-14"},
+            headers=staff_headers,
+        )
+        self.assertEqual(forbidden.status_code, 403)
+
+        student_token = self.login()
+        student_headers = {"Authorization": "Bearer " + student_token}
+        forbidden = self.client.post(
+            "/api/cards/verify",
+            json={"card_id": "CARD-ROLE"},
+            headers=student_headers,
+        )
+        self.assertEqual(forbidden.status_code, 403)
+
+        with hub.app.app_context():
+            student = hub.query_one(
+                "SELECT id FROM students WHERE student_number = %s",
+                ("2023-0001-14",),
+            )
+            hub.execute("UPDATE students SET active = 0 WHERE id = %s", (student["id"],))
+            hub.commit()
+        admin_token = self.login("test.admin")
+        inactive = self.client.post(
+            "/api/cards/register",
+            json={"card_id": "CARD-INACTIVE", "student_number": "2023-0001-14"},
+            headers={"Authorization": "Bearer " + admin_token},
+        )
+        self.assertEqual(inactive.status_code, 409)
+
+    def test_card_lookup_returns_only_assigned_office_to_staff(self) -> None:
+        with hub.app.app_context():
+            student = hub.query_one(
+                "SELECT id FROM students WHERE student_number = %s",
+                ("2023-0002-14",),
+            )
+            hub.execute(
+                "INSERT INTO student_cards (card_id, student_id) VALUES (%s, %s)",
+                ("HELD-CARD", student["id"]),
+            )
+            hub.commit()
+        token = self.login("test.library")
+        response = self.client.post(
+            "/api/cards/verify",
+            json={"card_id": "HELD-CARD"},
+            headers={"Authorization": "Bearer " + token},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["overall"], "HOLD")
+        self.assertEqual(len(response.get_json()["offices"]), 1)
+        self.assertEqual(
+            response.get_json()["offices"][0]["office_code"], "library"
+        )
+        registrar_token = self.login("test.registrar")
+        registrar_response = self.client.post(
+            "/api/cards/verify",
+            json={"card_id": "HELD-CARD"},
+            headers={"Authorization": "Bearer " + registrar_token},
+        )
+        self.assertEqual(registrar_response.status_code, 200)
+        self.assertEqual(len(registrar_response.get_json()["offices"]), 4)
 
     def test_staff_cannot_read_another_office(self) -> None:
         token = self.login("test.library")
@@ -897,8 +1195,9 @@ class ApiTests(HubTestCase):
         )
         self.assertEqual(verified.status_code, 200)
         self.assertTrue(verified.get_json()["verified"])
+        self.assertEqual(verified.get_json()["student"]["student_number"], "2023-0001-14")
 
-    def test_slip_response_generates_qr_from_signed_token(self) -> None:
+    def test_slip_response_generates_qr_from_signed_short_code(self) -> None:
         token = self.login()
         svg = '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0"/></svg>'
         with patch("hub._slip_qr_svg", return_value=svg) as make_qr:
@@ -908,7 +1207,190 @@ class ApiTests(HubTestCase):
         self.assertEqual(response.status_code, 200)
         body = response.get_json()
         self.assertEqual(body["qr_svg"], svg)
-        make_qr.assert_called_once_with(body["signed_token"])
+        make_qr.assert_called_once_with(body["public_code"])
+
+    def test_student_reuses_the_unexpired_signed_slip(self) -> None:
+        token = self.login()
+        first = self.client.get(
+            "/api/slips/me", headers={"Authorization": "Bearer " + token}
+        ).get_json()
+        second = self.client.get(
+            "/api/slips/me", headers={"Authorization": "Bearer " + token}
+        ).get_json()
+        self.assertEqual(second["public_code"], first["public_code"])
+        self.assertEqual(second["signed_token"], first["signed_token"])
+        with hub.app.app_context():
+            student = hub.query_one(
+                "SELECT id FROM students WHERE student_number = %s",
+                ("2023-0001-14",),
+            )
+            count = hub.query_one(
+                "SELECT COUNT(*) AS count FROM clearance_slips WHERE student_id = %s",
+                (student["id"],),
+            )
+        self.assertEqual(count["count"], 1)
+
+    def test_registrar_final_signoff_requires_valid_qr_after_other_offices_clear(self) -> None:
+        with hub.app.app_context():
+            student = hub.query_one(
+                "SELECT id FROM students WHERE student_number = %s",
+                ("2023-0001-14",),
+            )
+            registrar = hub.query_one(
+                "SELECT id FROM offices WHERE code = %s", ("registrar",)
+            )
+            hub.upsert_clearance(
+                student["id"],
+                registrar["id"],
+                "HOLD",
+                "Awaiting final sign-off.",
+                "test",
+                None,
+            )
+            hub.commit()
+
+        registrar_headers = {
+            "Authorization": "Bearer " + self.login("test.registrar")
+        }
+        missing = self.client.post(
+            "/api/clearance/2023-0001-14/registrar/signoff",
+            json={"reason": "Final review completed."},
+            headers=registrar_headers,
+        )
+        self.assertEqual(missing.status_code, 409)
+        self.assertEqual(missing.get_json()["code"], "registrar_slip_required")
+
+        student_slip = self.client.get(
+            "/api/slips/me",
+            headers={"Authorization": "Bearer " + self.login()},
+        ).get_json()
+        signed = self.client.post(
+            "/api/clearance/2023-0001-14/registrar/signoff",
+            json={
+                "reason": "Final review completed.",
+                "code": student_slip["public_code"],
+            },
+            headers=registrar_headers,
+        )
+        self.assertEqual(signed.status_code, 200)
+        self.assertEqual(signed.get_json()["status"], "CLEARED")
+
+    def test_prerequisite_hold_also_holds_registrar_until_manual_signoff(self) -> None:
+        library_headers = {
+            "Authorization": "Bearer " + self.login("test.library")
+        }
+        registrar_headers = {
+            "Authorization": "Bearer " + self.login("test.registrar")
+        }
+        held = self.client.post(
+            "/api/clearance/2023-0001-14/library/hold",
+            json={"reason": "Book not returned."},
+            headers=library_headers,
+        )
+        self.assertEqual(held.status_code, 200)
+
+        with hub.app.app_context():
+            student = hub.query_one(
+                "SELECT id FROM students WHERE student_number = %s",
+                ("2023-0001-14",),
+            )
+            registrar = hub.query_one(
+                "SELECT id, status FROM clearance_records "
+                "WHERE student_id = %s AND office_id = "
+                "(SELECT id FROM offices WHERE code = %s)",
+                (student["id"], "registrar"),
+            )
+        self.assertEqual(registrar["status"], "HOLD")
+
+        status = self.client.get(
+            "/api/students/me/clearance",
+            headers={"Authorization": "Bearer " + self.login()},
+        )
+        self.assertEqual(status.status_code, 200)
+        registrar_status = next(
+            office for office in status.get_json()["offices"]
+            if office["office_code"] == "registrar"
+        )
+        self.assertEqual(registrar_status["status"], "HOLD")
+
+        resolved = self.client.post(
+            "/api/clearance/2023-0001-14/library/signoff",
+            json={"reason": "Book returned."},
+            headers=library_headers,
+        )
+        self.assertEqual(resolved.status_code, 200)
+        with hub.app.app_context():
+            registrar = hub.query_one(
+                "SELECT status FROM clearance_records "
+                "WHERE student_id = %s AND office_id = "
+                "(SELECT id FROM offices WHERE code = %s)",
+                (student["id"], "registrar"),
+            )
+        self.assertEqual(registrar["status"], "HOLD")
+
+        queue = self.client.get(
+            "/api/offices/registrar/students?status=HOLD",
+            headers=registrar_headers,
+        )
+        self.assertEqual(queue.status_code, 200)
+        self.assertEqual(
+            [row["student_number"] for row in queue.get_json()["students"]],
+            ["2023-0001-14", "2023-0002-14"],
+        )
+
+    def test_registrar_queue_shows_hold_when_a_prerequisite_record_is_missing(self) -> None:
+        with hub.app.app_context():
+            student = hub.query_one(
+                "SELECT id FROM students WHERE student_number = %s",
+                ("2023-0001-14",),
+            )
+            library = hub.query_one(
+                "SELECT id FROM offices WHERE code = %s", ("library",)
+            )
+            hub.execute(
+                "DELETE FROM clearance_records WHERE student_id = %s AND office_id = %s",
+                (student["id"], library["id"]),
+            )
+            hub.commit()
+
+        queue = self.client.get(
+            "/api/offices/registrar/students?status=HOLD",
+            headers={"Authorization": "Bearer " + self.login("test.registrar")},
+        )
+        self.assertEqual(queue.status_code, 200)
+        first_student = next(
+            row for row in queue.get_json()["students"]
+            if row["student_number"] == "2023-0001-14"
+        )
+        self.assertEqual(first_student["status"], "HOLD")
+
+    def test_registrar_rechecks_all_three_offices_at_signoff(self) -> None:
+        student_slip = self.client.get(
+            "/api/slips/me",
+            headers={"Authorization": "Bearer " + self.login()},
+        ).get_json()
+        with hub.app.app_context():
+            student = hub.query_one(
+                "SELECT id FROM students WHERE student_number = %s",
+                ("2023-0001-14",),
+            )
+            library = hub.query_one(
+                "SELECT id FROM offices WHERE code = %s", ("library",)
+            )
+            hub.upsert_clearance(
+                student["id"], library["id"], "HOLD", "Book not returned.", "test", None
+            )
+            hub.commit()
+        response = self.client.post(
+            "/api/clearance/2023-0001-14/registrar/signoff",
+            json={
+                "reason": "Final review completed.",
+                "code": student_slip["public_code"],
+            },
+            headers={"Authorization": "Bearer " + self.login("test.registrar")},
+        )
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.get_json()["code"], "offices_not_cleared")
 
     def test_slip_qr_renderer_returns_valid_svg(self) -> None:
         svg = hub._slip_qr_svg("signed-clearance-token")
@@ -1035,6 +1517,62 @@ class ApiTests(HubTestCase):
         )
         self.assertEqual(response.status_code, 403)
 
+    def test_staff_history_shows_own_office_transactions(self) -> None:
+        library_token = self.login("test.library")
+        self.client.post(
+            "/api/clearance/2023-0002-14/library/signoff",
+            json={"reason": "Returned all library books"},
+            headers={"Authorization": "Bearer " + library_token},
+        )
+        with hub.app.app_context():
+            student = hub.query_one(
+                "SELECT id FROM students WHERE student_number = %s", ("2023-0002-14",)
+            )
+            accounting = hub.query_one(
+                "SELECT id FROM offices WHERE code = %s", ("accounting",)
+            )
+            hub.execute(
+                """INSERT INTO audit_logs (action, student_id, office_id, reason)
+                   VALUES (%s, %s, %s, %s)""",
+                ("HOLD", student["id"], accounting["id"], "Unpaid tuition"),
+            )
+            hub.commit()
+        history = self.client.get(
+            "/api/history", headers={"Authorization": "Bearer " + library_token}
+        )
+        self.assertEqual(history.status_code, 200)
+        entries = history.get_json()["entries"]
+        self.assertTrue(any(item["action"] == "SIGN_OFF" for item in entries))
+        self.assertFalse(
+            any(
+                item["action"] == "HOLD" and "tuition" in (item.get("reason") or "").lower()
+                for item in entries
+            )
+        )
+
+    def test_student_history_shows_own_clearance_events(self) -> None:
+        library_token = self.login("test.library")
+        self.client.post(
+            "/api/clearance/2023-0001-14/library/hold",
+            json={"reason": "Unreturned book"},
+            headers={"Authorization": "Bearer " + library_token},
+        )
+        student_token = self.login("test.student")
+        history = self.client.get(
+            "/api/history", headers={"Authorization": "Bearer " + student_token}
+        )
+        self.assertEqual(history.status_code, 200)
+        entries = history.get_json()["entries"]
+        self.assertTrue(any(item["action"] == "HOLD" for item in entries))
+        self.assertTrue(all(item.get("student_number") for item in entries if item["action"] in {"SIGN_OFF", "HOLD", "SLIP_ISSUED", "SLIP_VERIFIED"}))
+
+    def test_history_rejects_admin(self) -> None:
+        token = self.login("test.admin")
+        response = self.client.get(
+            "/api/history", headers={"Authorization": "Bearer " + token}
+        )
+        self.assertEqual(response.status_code, 403)
+
     def test_audit_details_exclude_sensitive_fields(self) -> None:
         token = self.login("test.admin")
         with hub.app.app_context():
@@ -1089,6 +1627,22 @@ class ApiTests(HubTestCase):
             response.headers["Access-Control-Allow-Origin"], "http://localhost"
         )
         self.assertIn("PUT", response.headers["Access-Control-Allow-Methods"])
+
+    def test_cors_preflight_allows_local_hub_origins_with_port(self) -> None:
+        for origin in ("http://localhost:8000", "http://127.0.0.1:8000"):
+            with self.subTest(origin=origin):
+                response = self.client.options(
+                    "/api/auth/login",
+                    headers={
+                        "Origin": origin,
+                        "Access-Control-Request-Method": "POST",
+                        "Access-Control-Request-Headers": "content-type",
+                    },
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(
+                    response.headers["Access-Control-Allow-Origin"], origin
+                )
 
     def test_staff_cannot_list_or_update_users(self) -> None:
         token = self.login("test.library")

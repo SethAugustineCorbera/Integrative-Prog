@@ -53,7 +53,7 @@ See [solution-design.md](./solution-design.md) for the architecture, data flow, 
 
 ### Registrar role in clearance signing
 
-The Registrar is both the authoritative source for student identity and the final office in the clearance workflow. Registrar personnel match students to the active masterlist, review the status and recorded reason from Library, Accounting, and Student Affairs, and verify that required office sign-offs are complete before recording the final Registrar sign-off. If a requirement remains unresolved, Registrar staff can retain the HOLD and its reason rather than marking the student cleared. These decisions are authenticated and included in the Hub's audit history.
+The Registrar is both the authoritative source for student identity and the final office in the clearance workflow. Registrar personnel match students to the active masterlist, review the status and recorded reason from Library, Accounting, and Student Affairs, and verify that required office sign-offs are complete before recording the final Registrar sign-off. A HOLD or unreviewed requirement in any prerequisite office automatically places Registrar on HOLD; resolving it leaves Registrar pending for its own QR-verified manual sign-off. These decisions are authenticated and included in the Hub's audit history.
 
 ## Chapter 3 — Implementation
 

@@ -12,14 +12,18 @@ Base URL: `http://127.0.0.1:8000/api` for local development. The Python server a
 | `GET /students/me/clearance` | Student | — | `200 {"student":{...},"overall":"HOLD","offices":[...]}` | `401`, `403`, `404` |
 | `GET /students/clearance?student_number=...` | Staff/Admin | Exactly one `student_number` query parameter | `200` with current status; non-Registrar staff receive only their assigned office, while Registrar staff/Admin receive all offices | `400` invalid query/ID, `401`, `403`, `404` |
 | `GET /offices/{office}/students?status=HOLD` | Staff/Admin | Optional `status=HOLD|CLEARED` | `200 {"office":{...},"students":[...]}` | `400` invalid status, `403` wrong office, `404` office |
-| `POST /clearance/{student_number}/{office}/signoff` | Assigned staff | `{"reason":"Verified with office records"}` | `200 {"status":"CLEARED",...}` | `400`, `401`, `403`, `404` |
+| `POST /clearance/{student_number}/{office}/signoff` | Assigned staff | `{"reason":"Verified with office records"}`; Registrar additionally requires exactly one valid `code` or signed `token` | `200 {"status":"CLEARED",...}` | `400`, `401`, `403`, `404`; Registrar prerequisite/QR failures return `409` |
 | `POST /clearance/{student_number}/{office}/hold` | Assigned staff | `{"reason":"Outstanding item"}` | `200 {"status":"HOLD",...}` | `400`, `401`, `403`, `404` |
 | `GET /deadline` | Any signed-in user | — | `200 {"start_date":"...","deadline":"...","working_days":15,"skipped_days":[...]}` | `401`, `502` holiday API issue |
+| `GET /events` | Any signed-in user | — | `200 {"events":[...]}` | `401` |
+| `POST /admin/events` | Admin | `{"title":"Enrollment day","event_date":"2026-08-10","description":"Optional details"}` | `201 {"event":{...}}` | `400` invalid event, `401`, `403` |
+| `PUT /admin/events/{event_id}` | Admin | Same fields as create | `200 {"event":{...}}` | `400`, `401`, `403`, `404` |
+| `DELETE /admin/events/{event_id}` | Admin | — | `200 {"message":"Calendar event deleted."}` | `401`, `403`, `404` |
 | `GET /reports/clearance?format=csv\|json\|xml` | Admin | `format` defaults to JSON | `200` with requested content type and masked identifiers | `400` unknown format, `403` |
 | `GET /slips/me` | Student | — | `200` with the student's unique signed short code, QR SVG, legacy signed token, current office statuses and progress; repeated requests reuse the same unexpired slip (30 days) | `401`, `404` student record missing |
 | `POST /slips/verify` | Staff/Admin | `{"code":"ECH-..."}` or `{"token":"..."}` | `200` with signature result, exact student number for the authenticated verifier, current overall status, office-by-office status and progress | `400` malformed input; `200 {"verified":false,...}` unknown/invalid/expired code |
-| `POST /cards/register` | Admin | `{"card_id":"...","student_number":"..."}` | `201` new card linked to an active Registrar student; `200` when replacing the student's current card | `400` invalid input, `403` not Admin, `404` student missing, `409` inactive student or card assigned elsewhere |
-| `POST /cards/verify` | Staff/Admin | `{"card_id":"..."}` | `200` with linked student and current clearance; non-Registrar staff receive only their assigned office | `400` invalid card ID, `403`, `404` unregistered card, `409` inactive student |
+| `POST /cards/register` | Admin | `{"card_id":"...","student_number":"..."}` | `201` new card or `200` same/replacement card, with linked student and `replaced` flag | `400` invalid input, `403` not Admin, `404` student missing, `409` inactive student or card assigned elsewhere |
+| `POST /cards/verify` | Staff/Admin | `{"card_id":"..."}` | `200 {"matched":true,...}` with linked student and current clearance; non-Registrar staff receive only their assigned office | `400` invalid card ID, `403`, `404` unregistered card, `409` inactive student |
 | `GET /audit` | Admin | — | `200 {"entries":[...]}` with actor, action, target, safe details and reason | `401`, `403` |
 | `GET /imports` | Admin | — | `200 {"batches":[...],"rejections":[...]}` | `401`, `403` |
 | `POST /admin/import` | Admin | `multipart/form-data`: `file` (XML/CSV), `manifest` (JSON sidecar) | `200` import counts/status | `400` rejected/invalid file, `401`, `403` |
@@ -30,7 +34,7 @@ Base URL: `http://127.0.0.1:8000/api` for local development. The Python server a
 | `PUT /admin/users/{user_id}` | Admin | Username, role, active flag, and role-specific profile/assignment fields | `200` with `session_revoked` set to true or false | `400` invalid input/self-demotion/deactivation/last-admin, `401`, `403`, `404`, `409` conflict |
 | `POST /admin/users/{user_id}/password` | Admin | `{"password":"new password (12+ characters)"}` | `200` password updated and target sessions revoked | `400` invalid password, `401`, `403`, `404` |
 
-`GET /offices/{office}/students` and the HOLD-summary route are read-only. Staff may access only the queue for their assigned office; administrators may inspect every office. Student-ID and registered-card lookups return current status, not signed-slip verification; slip verification still requires the signed short code or token. Admins can register one card per active student, replacing the previous card when needed. Student accounts may view only their own status and cannot sign themselves off. The `POST /admin/import` endpoint requires both the source file and its signed manifest in the multipart request.
+`GET /offices/{office}/students` and the HOLD-summary route are read-only. Staff may access only the queue for their assigned office; administrators may inspect every office. Registered-card lookups return current status, not signed-slip verification; slip verification still requires the signed short code or token. An RFID card ID is 1-128 characters using letters, digits, dot, underscore, colon, slash, or hyphen. Admins can register one card per active student, replacing that student's previous card; a card already linked to another student is rejected. Card lookup only identifies the student: staff must review the clearance checks and explicitly choose to sign off. Registrar is automatically placed on HOLD when Library, Accounting, or Student Affairs has a HOLD; resolving those requirements does not clear Registrar. Final Registrar sign-off additionally requires an active masterlist record, all three other office sign-offs, and a valid signed QR/code for the same student. Student accounts cannot sign themselves off. The `POST /admin/import` endpoint requires both the source file and its signed manifest in the multipart request.
 
 ## Example login and student status
 
@@ -38,7 +42,7 @@ Base URL: `http://127.0.0.1:8000/api` for local development. The Python server a
 POST /api/auth/login
 Content-Type: application/json
 
-{"username":"demo.student","password":"<local DEMO_PASSWORD>"}
+{"username":"student.user","password":"<student password>"}
 ```
 
 ```http
@@ -49,8 +53,8 @@ Authorization: Bearer <token>
 ```json
 {
   "student": {
-    "student_number": "DEMO-0001",
-    "full_name": "Alex Rivera",
+    "student_number": "<active student number>",
+    "full_name": "<student name>",
     "program": "BSIT",
     "year_level": 3
   },
@@ -76,4 +80,7 @@ Authorization: Bearer <token>
 - A staff account can only change records for its assigned office; admin is read-only for office queue views.
 - A slip's signed payload expires after 30 days and is reused for that student until expiry or revocation. The public short code is a server-side lookup key; verification still validates the stored HMAC signature and expiry.
 - The slip response includes a locally generated SVG QR that encodes the exact same `public_code` short code displayed on the slip. The legacy signed token remains available in the response for compatibility; no student data or tokens are sent to a third-party QR service.
+- Active Registrar records remain pending until all three other offices clear the student and Registrar staff verify the student's signed slip. Registrar sync never signs a student off automatically.
+- A HOLD or unreviewed record at any slip-gate office places Registrar on HOLD; clearing the prerequisite leaves Registrar pending for its own QR-verified manual sign-off.
+- Calendar events use an additive SQLite table that is created without reinitializing the existing database; admins can manage them from **Calendar Events**, and students see them on the Deadline calendar.
 - Registrar and holiday API error details are surfaced as service errors. The API does not silently substitute sample data.

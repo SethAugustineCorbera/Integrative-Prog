@@ -29,10 +29,10 @@
     <nav class="navigation" id="main-navigation" aria-label="Student Affairs sections">
         <a href="#summary" class="nav-link active" data-tab="summary">Summary</a>
         <a href="#queue" class="nav-link" data-tab="queue">Obligations</a>
-        <a href="#holds" class="nav-link" data-tab="holds">Open Obligations</a>
         <a href="#verify" class="nav-link" data-tab="verify">Verify Slip</a>
         <a href="#sign" class="nav-link" data-tab="sign">Sign a Student</a>
         <a href="#lend" class="nav-link" data-tab="lend">Lend &amp; Orgs</a>
+        <a href="#history" class="nav-link" data-tab="history">History</a>
         <button class="logout" id="logout-btn" type="button">Log out</button>
     </nav>
 </aside>
@@ -80,7 +80,6 @@
                         <tbody id="attn-body"></tbody>
                     </table>
                 </div>
-                <p class="panel-sub"><a href="#holds">See the full Open Obligations list</a></p>
             </div>
         </div>
     </section>
@@ -89,7 +88,7 @@
     <section class="tab" id="tab-queue" aria-labelledby="h-queue" hidden>
         <div class="panel panel-full">
             <h2 id="h-queue">Student Obligations</h2>
-            <p class="panel-sub">Organization memberships and borrowed equipment per student.</p>
+            <p class="panel-sub">All active students and their current Student Affairs status, memberships and equipment.</p>
             <div class="toolbar">
                 <input type="search" id="queue-search" placeholder="Search student number or name" aria-label="Search students" maxlength="80" autocomplete="off">
                 <select id="queue-filter" aria-label="Filter by status">
@@ -130,14 +129,29 @@
                 <form id="verify-form" class="verify-form">
                     <label for="slip-code-input">Signed short code</label>
                     <input type="text" id="slip-code-input" maxlength="24" autocomplete="off" placeholder="ECH-XXXXXX">
-                    <label for="slip-token-input">Or signed token</label>
-                    <input type="text" id="slip-token-input" maxlength="512" autocomplete="off" placeholder="Paste the full token from the QR code">
+                    <label for="slip-token-input">Or legacy signed token</label>
+                    <input type="text" id="slip-token-input" maxlength="512" autocomplete="off" placeholder="Paste a legacy signed token">
+                    <button class="btn btn-outline" id="scan-open" type="button">Scan QR with camera</button>
                     <button class="btn" id="verify-btn" type="submit">Verify slip</button>
                 </form>
                 <div class="result-card" id="verify-result" aria-live="polite">
                     <h3>Verification result</h3>
                     <div class="result-empty" id="verify-empty">Enter a code or token to see the result.</div>
                     <dl id="verify-list" hidden></dl>
+                </div>
+            </div>
+            <div class="verify-layout">
+                <form id="card-lookup-form" class="verify-form form-card">
+                    <h3>Scan a registered card</h3>
+                    <label for="card-lookup-input">RFID card ID</label>
+                    <input type="text" id="card-lookup-input" maxlength="128" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Scan card; press Enter if needed" required>
+                    <button class="btn" id="card-lookup-btn" type="submit">Look up student</button>
+                </form>
+                <div class="result-card" aria-live="polite">
+                    <h3>Card lookup</h3>
+                    <div class="result-empty" id="card-lookup-empty">Scan a registered card to identify its student.</div>
+                    <dl id="card-lookup-list" hidden></dl>
+                    <button class="btn" id="card-continue" type="button" hidden>Review and continue to signing</button>
                 </div>
             </div>
         </div>
@@ -156,6 +170,8 @@
                     <datalist id="sign-names"></datalist>
                     <label for="sign-code">Slip code</label>
                     <input type="text" id="sign-code" maxlength="16" autocomplete="off" placeholder="ECH-XXXXXX (optional)">
+                    <label for="sign-token">Or signed QR token</label>
+                    <input type="text" id="sign-token" maxlength="512" autocomplete="off" placeholder="Optional">
                     <button class="btn" id="sign-check" type="submit">Check clearance</button>
                 </form>
                 <div class="form-card" id="sign-result" aria-live="polite">
@@ -193,6 +209,24 @@
                     <label class="check-row" for="org-paid"><input type="checkbox" id="org-paid"> Membership fee already paid</label>
                     <button class="btn" id="org-btn" type="submit">Add to organization</button>
                 </form>
+            </div>
+        </div>
+    </section>
+
+    <!-- TRANSACTION HISTORY -->
+    <section class="tab" id="tab-history" aria-labelledby="h-history" hidden>
+        <div class="panel panel-full">
+            <h2 id="h-history">Transaction History</h2>
+            <p class="panel-sub">Sign-offs and holds recorded by this office.</p>
+            <div class="toolbar">
+                <input type="search" id="history-search" placeholder="Search student, action or details" aria-label="Search history" maxlength="80" autocomplete="off">
+                <button class="btn btn-outline" id="history-refresh" type="button">Refresh</button>
+            </div>
+            <div class="table-wrap grow">
+                <table>
+                    <thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Student</th><th>Details</th></tr></thead>
+                    <tbody id="history-body"></tbody>
+                </table>
             </div>
         </div>
     </section>
