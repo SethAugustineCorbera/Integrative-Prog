@@ -58,6 +58,8 @@ Always start the API with the project virtual environment. The clearance-slip QR
 
 The Python server hosts the UI and API together. Confirm `http://127.0.0.1:8000/api/health` reports a connected database, then open `http://127.0.0.1:8000/` in your browser and log in. Keep the PowerShell window open while using the Hub.
 
+When using VS Code Ports or Dev Tunnels for port 8000, open that port's HTTPS forwarded URL. The UI will send API requests through the same forwarded origin. Restrict tunnel access to authorized users and do not expose real student data through a public tunnel.
+
 To try student sign-up, start the bundled mock Registrar as described in [Registrar integration](#5-registrar-integration), then run `python python.py sync-registrar`. Select **Register an account** on the login page, enter an active student number and the matching roster name, then create a username and a password of at least 12 characters. After successful registration, return to the login form and sign in with the username and password you chose. Staff and admin accounts must be provisioned by an administrator. See the [user guide](docs/user-guide.md) for the full login flow.
 
 The browser UI and API share `http://127.0.0.1:8000` by default, so no separate web server or CORS setup is needed for local use. Do not expose the Flask development server to the public internet.

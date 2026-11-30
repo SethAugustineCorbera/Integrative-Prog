@@ -1,5 +1,6 @@
 /* The front end talks to the Hub API only; it never connects to MySQL (R8). */
 const HUB_API_BASE = window.location.port === "8000"
+  || window.location.hostname.endsWith(".devtunnels.ms")
   ? window.location.origin + "/api"
   : "http://127.0.0.1:8000/api";
 
