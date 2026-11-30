@@ -1,263 +1,619 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#1F6B47">
-<title>Welcome | DNSC e-Clearance Hub</title>
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="assets/icons/clearance.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/css/landing.css?v=22">
-<link rel="stylesheet" href="assets/css/login-modal.css?v=22">
-</head>
-<body>
-<!-- NAVBAR SECTION -->
-<header class="brand" id="site-nav">
-    <div class="brand-logo">
-        <img src="assets/icons/clearance.svg" alt="" width="36" height="36">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#1F6B47" />
+    <title>Welcome | DNSC e-Clearance Hub</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="assets/icons/clearance.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="assets/css/landing.css?v=22" />
+    <link rel="stylesheet" href="assets/css/login-modal.css?v=24" />
+    <style>
+      .pw-wrap {
+        position: relative;
+      }
+      .pw-wrap input {
+        width: 100%;
+        box-sizing: border-box;
+        padding-right: 44px !important;
+      }
+      .pw-wrap input::-ms-reveal {
+        display: none;
+      }
+      .pw-eye {
+        position: absolute;
+        top: 50%;
+        right: 4px;
+        transform: translateY(-50%);
+        width: 36px;
+        height: 36px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0;
+        border: 0;
+        border-radius: 6px;
+        background: none;
+        color: #555;
+        cursor: pointer;
+      }
+      .pw-eye:focus-visible {
+        outline: 2px solid #1f6b47;
+      }
+      .pw-eye .pw-slash {
+        display: none;
+      }
+      .pw-eye[aria-pressed="true"] .pw-slash {
+        display: inline;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- NAVBAR SECTION -->
+    <header class="brand" id="site-nav">
+      <div class="brand-logo">
+        <img src="assets/icons/clearance.svg" alt="" width="36" height="36" />
         <span>DNSC e-Clearance Hub</span>
-    </div>
+      </div>
 
-    <button class="menu-toggle"
-            id="menu-toggle"
-            aria-label="Open navigation menu"
-            aria-expanded="false"
-            aria-controls="main-navigation">
+      <button
+        class="menu-toggle"
+        id="menu-toggle"
+        aria-label="Open navigation menu"
+        aria-expanded="false"
+        aria-controls="main-navigation"
+      >
         <span></span>
         <span></span>
         <span></span>
-    </button>
+      </button>
 
-    <nav class="navigation" id="main-navigation">
+      <nav class="navigation" id="main-navigation">
         <a href="#home" class="nav-link active">Home</a>
         <a href="#about" class="nav-link">About</a>
         <a href="#developers" class="nav-link">Developers</a>
         <a href="#contact" class="nav-link">Contact</a>
-    </nav>
-</header>
-<main id="home">
-
-<!-- HERO -->
-<section class="hero">
-    <img class="art" src="assets/icons/contours.svg" alt="">
-    <div class="wrap hero-grid">
-        <div class="hero-text">
+      </nav>
+    </header>
+    <main id="home">
+      <!-- HERO -->
+      <section class="hero">
+        <img class="art" src="assets/icons/contours.svg" alt="" />
+        <div class="wrap hero-grid">
+          <div class="hero-text">
             <span class="eyebrow on-dark">Davao del Norte State College</span>
             <h1>Welcome!</h1>
             <p class="lead">to the clearance signing page.</p>
-            <p class="hero-copy">Complete your clearance online. Track every office from one place and receive a signed slip once everything is cleared.</p>
+            <p class="hero-copy">
+              Complete your clearance online. Track every office from one place
+              and receive a signed slip once everything is cleared.
+            </p>
             <div class="hero-actions">
-                <a class="login" id="open-login" href="#login">Log in</a>
-                <a class="ghost" href="#about">Learn more</a>
+              <a class="login" id="open-login" href="#login">Log in</a>
+              <a class="ghost" href="#about">Learn more</a>
             </div>
-        </div>
-        <aside class="status-card" aria-hidden="true">
-            <div class="status-head"><strong>Clearance progress</strong><span>Sample view</span></div>
-            <div class="status-bar"><i class="on"></i><i class="on"></i><i class="hold"></i><i></i></div>
+          </div>
+          <aside class="status-card" aria-hidden="true">
+            <div class="status-head">
+              <strong>Clearance progress</strong><span>Sample view</span>
+            </div>
+            <div class="status-bar">
+              <i class="on"></i><i class="on"></i><i class="hold"></i><i></i>
+            </div>
             <ul>
-                <li><span>Library</span><b class="ok">Cleared</b></li>
-                <li><span>Student Affairs</span><b class="ok">Cleared</b></li>
-                <li><span>Accounting</span><b class="hold">On hold</b></li>
-                <li><span>Registrar</span><b>Waiting</b></li>
+              <li><span>Library</span><b class="ok">Cleared</b></li>
+              <li><span>Student Affairs</span><b class="ok">Cleared</b></li>
+              <li><span>Accounting</span><b class="hold">On hold</b></li>
+              <li><span>Registrar</span><b>Waiting</b></li>
             </ul>
-        </aside>
-    </div>
-</section>
+          </aside>
+        </div>
+      </section>
 
-<!-- HOW IT WORKS -->
-<section class="process" id="process" aria-labelledby="process-title">
-    <div class="wrap">
-        <h2 class="sr-only" id="process-title">How clearance works</h2>
-        <ol class="steps">
-            <li><span class="step-no">1</span><h3>Log in</h3><p>Sign in with your Hub account using your student number.</p></li>
-            <li><span class="step-no">2</span><h3>Offices review</h3><p>Library, Student Affairs and Accounting check your records and sign off.</p></li>
-            <li><span class="step-no">3</span><h3>Registrar signs last</h3><p>The Registrar gives the final sign-off once the other offices have cleared you.</p></li>
-            <li><span class="step-no">4</span><h3>Get your slip</h3><p>Download the signed clearance slip with its QR code and short code.</p></li>
-        </ol>
-    </div>
-</section>
+      <!-- HOW IT WORKS -->
+      <section class="process" id="process" aria-labelledby="process-title">
+        <div class="wrap">
+          <h2 class="sr-only" id="process-title">How clearance works</h2>
+          <ol class="steps">
+            <li>
+              <span class="step-no">1</span>
+              <h3>Log in</h3>
+              <p>Sign in with your Hub account using your student number.</p>
+            </li>
+            <li>
+              <span class="step-no">2</span>
+              <h3>Offices review</h3>
+              <p>
+                Library, Student Affairs and Accounting check your records and
+                sign off.
+              </p>
+            </li>
+            <li>
+              <span class="step-no">3</span>
+              <h3>Registrar signs last</h3>
+              <p>
+                The Registrar gives the final sign-off once the other offices
+                have cleared you.
+              </p>
+            </li>
+            <li>
+              <span class="step-no">4</span>
+              <h3>Get your slip</h3>
+              <p>
+                Download the signed clearance slip with its QR code and short
+                code.
+              </p>
+            </li>
+          </ol>
+        </div>
+      </section>
 
-<!-- ABOUT -->
-<section class="section about-section" id="about">
-    <div class="wrap about-grid">
-        <div class="about-info">
+      <!-- ABOUT -->
+      <section class="section about-section" id="about">
+        <div class="wrap about-grid">
+          <div class="about-info">
             <span class="eyebrow">About</span>
             <h2>About DNSC e-Clearance Hub</h2>
-            <p>The DNSC e-Clearance Hub is a digital platform designed to simplify and organize the school's clearance signing process. It allows students to conveniently manage their clearance requirements, obtain necessary approvals, and monitor their clearance status through one centralized system.</p>
+            <p>
+              The DNSC e-Clearance Hub is a digital platform designed to
+              simplify and organize the school's clearance signing process. It
+              allows students to conveniently manage their clearance
+              requirements, obtain necessary approvals, and monitor their
+              clearance status through one centralized system.
+            </p>
             <h3>Complete Your Clearance, One Step at a Time.</h3>
             <ul class="facts">
-                <li>One clear status for every office, with the reason shown for any hold.</li>
-                <li>Automatic sign-off for students with no outstanding obligations.</li>
-                <li>A signed, verifiable clearance slip once every office has cleared you.</li>
+              <li>
+                One clear status for every office, with the reason shown for any
+                hold.
+              </li>
+              <li>
+                Automatic sign-off for students with no outstanding obligations.
+              </li>
+              <li>
+                A signed, verifiable clearance slip once every office has
+                cleared you.
+              </li>
             </ul>
-        </div>
-        <div class="about-users">
+          </div>
+          <div class="about-users">
             <h3 class="users-title">Who Uses the Hub</h3>
             <div class="users-grid">
-                <article class="user-card">
-                    <img src="assets/icons/student.svg" alt="" width="56" height="56">
-                    <h4>Student</h4>
-                    <p>Checks clearance status for every office, shows the signed slip and follows the deadline.</p>
-                </article>
-                <article class="user-card">
-                    <img src="assets/icons/library.svg" alt="" width="56" height="56">
-                    <h4>Library</h4>
-                    <p>Records borrowed books and fines, and signs off students with nothing unreturned.</p>
-                </article>
-                <article class="user-card">
-                    <img src="assets/icons/student-affairs.svg" alt="" width="56" height="56">
-                    <h4>Student Affairs</h4>
-                    <p>Tracks borrowed equipment and organization memberships before signing off.</p>
-                </article>
-                <article class="user-card">
-                    <img src="assets/icons/accounting.svg" alt="" width="56" height="56">
-                    <h4>Accounting</h4>
-                    <p>Checks tuition, fee and fine balances before signing off a student.</p>
-                </article>
-                <article class="user-card">
-                    <img src="assets/icons/registrar.svg" alt="" width="56" height="56">
-                    <h4>Registrar</h4>
-                    <p>Keeps the official masterlist and gives the final clearance sign-off.</p>
-                </article>
-                <article class="user-card">
-                    <img src="assets/icons/admin.svg" alt="" width="56" height="56">
-                    <h4>Admin</h4>
-                    <p>Manages accounts, imports office data, reviews reports and the audit log.</p>
-                </article>
+              <article class="user-card">
+                <img
+                  src="assets/icons/student.svg"
+                  alt=""
+                  width="56"
+                  height="56"
+                />
+                <h4>Student</h4>
+                <p>
+                  Checks clearance status for every office, shows the signed
+                  slip and follows the deadline.
+                </p>
+              </article>
+              <article class="user-card">
+                <img
+                  src="assets/icons/library.svg"
+                  alt=""
+                  width="56"
+                  height="56"
+                />
+                <h4>Library</h4>
+                <p>
+                  Records borrowed books and fines, and signs off students with
+                  nothing unreturned.
+                </p>
+              </article>
+              <article class="user-card">
+                <img
+                  src="assets/icons/student-affairs.svg"
+                  alt=""
+                  width="56"
+                  height="56"
+                />
+                <h4>Student Affairs</h4>
+                <p>
+                  Tracks borrowed equipment and organization memberships before
+                  signing off.
+                </p>
+              </article>
+              <article class="user-card">
+                <img
+                  src="assets/icons/accounting.svg"
+                  alt=""
+                  width="56"
+                  height="56"
+                />
+                <h4>Accounting</h4>
+                <p>
+                  Checks tuition, fee and fine balances before signing off a
+                  student.
+                </p>
+              </article>
+              <article class="user-card">
+                <img
+                  src="assets/icons/registrar.svg"
+                  alt=""
+                  width="56"
+                  height="56"
+                />
+                <h4>Registrar</h4>
+                <p>
+                  Keeps the official masterlist and gives the final clearance
+                  sign-off.
+                </p>
+              </article>
+              <article class="user-card">
+                <img
+                  src="assets/icons/admin.svg"
+                  alt=""
+                  width="56"
+                  height="56"
+                />
+                <h4>Admin</h4>
+                <p>
+                  Manages accounts, imports office data, reviews reports and the
+                  audit log.
+                </p>
+              </article>
             </div>
+          </div>
         </div>
-    </div>
-</section>
+      </section>
 
-<!-- DEV SECTION -->
-<section class="section dev-section" id="developers">
-    <div class="section-head">
-        <span class="eyebrow">The team</span>
-        <h2>Meet the Developers</h2>
-        <p>
-            The people behind the development of DNSC e-Clearance Hub.
-        </p>
-    </div>
+      <!-- DEV SECTION -->
+      <section class="section dev-section" id="developers">
+        <div class="section-head">
+          <span class="eyebrow">The team</span>
+          <h2>Meet the Developers</h2>
+          <p>The people behind the development of DNSC e-Clearance Hub.</p>
+        </div>
 
-    <div class="developers-grid">
-
-        <article class="developer-card">
-            <img src="assets/images/developers/developer1.jpg" alt="Project Lead">
+        <div class="developers-grid">
+          <article class="developer-card">
+            <img
+              src="assets/images/developers/developer1.jpg"
+              alt="Project Lead"
+            />
             <h3>Developer Name</h3>
             <h4>Project Lead and Architect</h4>
             <p>Student</p>
-        </article>
+          </article>
 
-        <article class="developer-card">
-            <img src="assets/images/developers/developer2.jpg" alt="API Developer">
+          <article class="developer-card">
+            <img
+              src="assets/images/developers/developer2.jpg"
+              alt="API Developer"
+            />
             <h3>Developer Name</h3>
             <h4>API Developer</h4>
             <p>Student</p>
-        </article>
+          </article>
 
-        <article class="developer-card">
-            <img src="assets/images/developers/developer3.jpg" alt="Data Integration Engineer">
+          <article class="developer-card">
+            <img
+              src="assets/images/developers/developer3.png"
+              alt="Data Integration Engineer"
+            />
             <h3>Developer Name</h3>
             <h4>Data Integration Engineer</h4>
             <p>Student</p>
-        </article>
+          </article>
 
-        <article class="developer-card">
-            <img src="assets/images/developers/developer4.jpg" alt="Security Engineer">
+          <article class="developer-card">
+            <img
+              src="assets/images/developers/developer4.jpg"
+              alt="Security Engineer"
+            />
             <h3>Developer Name</h3>
             <h4>Security Engineer</h4>
             <p>Student</p>
-        </article>
+          </article>
 
-        <article class="developer-card">
-            <img src="assets/images/developers/developer5.jpg" alt="Front-end and QA">
+          <article class="developer-card">
+            <img
+              src="assets/images/developers/developer5.gif"
+              alt="Front-end and QA"
+            />
             <h3>Developer Name</h3>
             <h4>Front-end and QA</h4>
             <p>Student</p>
-        </article>
+          </article>
+        </div>
+      </section>
+    </main>
 
-    </div>
-</section>
-
-</main>
-
-<!-- FOOTER SECTION -->
-<footer class="footer" id="contact">
-
-    <div class="footer-content">
-
+    <!-- FOOTER SECTION -->
+    <footer class="footer" id="contact">
+      <div class="footer-content">
         <div class="footer-brand">
-            <h3>DNSC e-Clearance Hub</h3>
-            <p>
-                A centralized digital platform for a more
-                convenient and organized school clearance process.
-            </p>
+          <h3>DNSC e-Clearance Hub</h3>
+          <p>
+            A centralized digital platform for a more convenient and organized
+            school clearance process.
+          </p>
         </div>
 
         <div class="footer-contact">
-            <h3>Contact Information</h3>
-            <p>Email: your-email@example.com</p>
-            <p>Facebook: <a href="#">Official Facebook Page</a></p>
-            <p>Contact No.: +63 XXX XXX XXXX</p>
+          <h3>Contact Information</h3>
+          <p>Email: your-email@example.com</p>
+          <p>Facebook: <a href="#">Official Facebook Page</a></p>
+          <p>Contact No.: +63 XXX XXX XXXX</p>
         </div>
 
         <div class="footer-links">
-            <h3>Useful Links</h3>
-            <a href="#home">Home</a>
-            <a href="#about">About</a>
-            <a href="#developers">Developers</a>
+          <h3>Useful Links</h3>
+          <a href="#home">Home</a>
+          <a href="#about">About</a>
+          <a href="#developers">Developers</a>
         </div>
+      </div>
 
-    </div>
-
-    <div class="footer-bottom">
+      <div class="footer-bottom">
         <p>© 2026 DNSC e-Clearance Hub. All Rights Reserved.</p>
+      </div>
+    </footer>
+
+    <!-- LOG-IN MODAL SECTION -->
+    <div
+      class="lm"
+      id="login-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="lm-title"
+      aria-hidden="true"
+    >
+      <div class="lm-card">
+        <aside class="lm-art"></aside>
+        <section class="lm-body">
+          <button
+            class="lm-close"
+            id="lm-close"
+            type="button"
+            aria-label="Close log in"
+          >
+            &times;
+          </button>
+          <div id="login-panel">
+            <h2 id="lm-title">Log in</h2>
+            <p class="lm-sub">Sign in with your Hub account.</p>
+            <form id="login-form">
+              <div class="lm-field">
+                <label for="login-username">Email or username</label
+                ><input
+                  type="text"
+                  id="login-username"
+                  name="username"
+                  autocomplete="username"
+                  maxlength="80"
+                  required
+                />
+              </div>
+              <div class="lm-field">
+                <label for="login-password">Password</label>
+                <div class="pw-wrap">
+                  <input
+                    type="password"
+                    id="login-password"
+                    name="password"
+                    autocomplete="current-password"
+                    maxlength="256"
+                    required
+                  /><button
+                    class="pw-eye"
+                    type="button"
+                    aria-label="Show password"
+                    aria-pressed="false"
+                    aria-controls="login-password"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      width="20"
+                      height="20"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M2 13c2.5-4.700 6-7 10-7s7.500 2.300 10 7" />
+                      <circle cx="12" cy="14" r="3.5" />
+                      <path class="pw-slash" d="M4 4l16 16" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+              <p
+                id="login-error"
+                class="lm-message"
+                role="status"
+                aria-live="polite"
+              ></p>
+              <button class="lm-submit" id="login-btn" type="submit">
+                Log in
+              </button>
+            </form>
+            <details class="lm-privacy">
+              <summary>Data Privacy Notice</summary>
+              <p>
+                The Hub processes your name, student number, program and
+                clearance records only to manage school clearance, as required
+                by the Data Privacy Act of 2012 (RA 10173). Access is limited by
+                role, every sign-off and hold is logged, and student numbers are
+                masked in reports. To correct your data, contact the Registrar.
+              </p>
+            </details>
+            <p class="lm-switch">
+              New student?
+              <button class="lm-link" id="show-register" type="button">
+                Register an account
+              </button>
+            </p>
+          </div>
+          <div id="register-panel" hidden>
+            <h2>Student registration</h2>
+            <p class="lm-sub">
+              Use the name and student number on the Registrar masterlist.
+            </p>
+            <form id="register-form">
+              <div class="lm-field">
+                <label for="register-student-number">Student number</label
+                ><input
+                  type="text"
+                  id="register-student-number"
+                  name="student_number"
+                  autocomplete="username"
+                  maxlength="40"
+                  required
+                />
+              </div>
+              <div class="lm-field">
+                <label for="register-full-name">Full name</label
+                ><input
+                  type="text"
+                  id="register-full-name"
+                  name="full_name"
+                  autocomplete="name"
+                  maxlength="160"
+                  required
+                />
+              </div>
+              <div class="lm-field">
+                <label for="register-username">Create username</label
+                ><input
+                  type="text"
+                  id="register-username"
+                  name="username"
+                  autocomplete="username"
+                  minlength="3"
+                  maxlength="80"
+                  pattern="(?:[A-Za-z0-9._]|-){3,80}"
+                  required
+                />
+              </div>
+              <div class="lm-row">
+                <div class="lm-field">
+                  <label for="register-password">Password</label>
+                  <div class="pw-wrap">
+                    <input
+                      type="password"
+                      id="register-password"
+                      name="password"
+                      autocomplete="new-password"
+                      minlength="12"
+                      maxlength="256"
+                      required
+                    /><button
+                      class="pw-eye"
+                      type="button"
+                      aria-label="Show password"
+                      aria-pressed="false"
+                      aria-controls="register-password"
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        width="20"
+                        height="20"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M2 13c2.5-4.700 6-7 10-7s7.500 2.300 10 7" />
+                        <circle cx="12" cy="14" r="3.5" />
+                        <path class="pw-slash" d="M4 4l16 16" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="lm-field">
+                  <label for="register-password-confirm">Confirm</label>
+                  <div class="pw-wrap">
+                    <input
+                      type="password"
+                      id="register-password-confirm"
+                      name="password_confirm"
+                      autocomplete="new-password"
+                      minlength="12"
+                      maxlength="256"
+                      required
+                    /><button
+                      class="pw-eye"
+                      type="button"
+                      aria-label="Show password"
+                      aria-pressed="false"
+                      aria-controls="register-password-confirm"
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        width="20"
+                        height="20"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M2 13c2.5-4.700 6-7 10-7s7.500 2.300 10 7" />
+                        <circle cx="12" cy="14" r="3.5" />
+                        <path class="pw-slash" d="M4 4l16 16" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <p class="lm-hint">At least 12 characters.</p>
+              <p
+                id="register-message"
+                class="lm-message"
+                role="status"
+                aria-live="polite"
+              ></p>
+              <button class="lm-submit" id="register-btn" type="submit">
+                Create student account
+              </button>
+            </form>
+            <details class="lm-privacy">
+              <summary>Data Privacy Notice</summary>
+              <p>
+                The Hub processes your name, student number, program and
+                clearance records only to manage school clearance, as required
+                by the Data Privacy Act of 2012 (RA 10173). Access is limited by
+                role, every sign-off and hold is logged, and student numbers are
+                masked in reports. To correct your data, contact the Registrar.
+              </p>
+            </details>
+            <p class="lm-switch">
+              Already registered?
+              <button class="lm-link" id="show-login" type="button">
+                Return to log in
+              </button>
+            </p>
+          </div>
+        </section>
+      </div>
     </div>
 
-</footer>
-
-<!-- LOG-IN MODAL SECTION -->
-<div class="lm" id="login-modal" role="dialog" aria-modal="true" aria-labelledby="lm-title" aria-hidden="true">
-<div class="lm-card">
-<aside class="lm-art">
-</aside>
-<section class="lm-body">
-<button class="lm-close" id="lm-close" type="button" aria-label="Close log in">&times;</button>
-<div id="login-panel">
-<h2 id="lm-title">Log in</h2>
-<p class="lm-sub">Sign in with your Hub account.</p>
-<form id="login-form">
-<div class="lm-field"><label for="login-username">Email or username</label><input type="text" id="login-username" name="username" autocomplete="username" maxlength="80" required></div>
-<div class="lm-field"><label for="login-password">Password</label><input type="password" id="login-password" name="password" autocomplete="current-password" maxlength="256" required></div>
-<p id="login-error" class="lm-message" role="status" aria-live="polite"></p>
-<button class="lm-submit" id="login-btn" type="submit">Log in</button>
-</form>
-<details class="lm-privacy"><summary>Data Privacy Notice</summary><p>The Hub processes your name, student number, program and clearance records only to manage school clearance, as required by the Data Privacy Act of 2012 (RA 10173). Access is limited by role, every sign-off and hold is logged, and student numbers are masked in reports. To correct your data, contact the Registrar.</p></details>
-<p class="lm-switch">New student? <button class="lm-link" id="show-register" type="button">Register an account</button></p>
-</div>
-<div id="register-panel" hidden>
-<h2>Student registration</h2>
-<p class="lm-sub">Use the name and student number on the Registrar masterlist.</p>
-<form id="register-form">
-<div class="lm-field"><label for="register-student-number">Student number</label><input type="text" id="register-student-number" name="student_number" autocomplete="username" maxlength="40" required></div>
-<div class="lm-field"><label for="register-full-name">Full name</label><input type="text" id="register-full-name" name="full_name" autocomplete="name" maxlength="160" required></div>
-<div class="lm-field"><label for="register-username">Create username</label><input type="text" id="register-username" name="username" autocomplete="username" minlength="3" maxlength="80" pattern="(?:[A-Za-z0-9._]|-){3,80}" required></div>
-<div class="lm-row">
-<div class="lm-field"><label for="register-password">Password</label><input type="password" id="register-password" name="password" autocomplete="new-password" minlength="12" maxlength="256" required></div>
-<div class="lm-field"><label for="register-password-confirm">Confirm</label><input type="password" id="register-password-confirm" name="password_confirm" autocomplete="new-password" minlength="12" maxlength="256" required></div>
-</div>
-<p class="lm-hint">At least 12 characters.</p>
-<p id="register-message" class="lm-message" role="status" aria-live="polite"></p>
-<button class="lm-submit" id="register-btn" type="submit">Create student account</button>
-</form>
-<details class="lm-privacy"><summary>Data Privacy Notice</summary><p>The Hub processes your name, student number, program and clearance records only to manage school clearance, as required by the Data Privacy Act of 2012 (RA 10173). Access is limited by role, every sign-off and hold is logged, and student numbers are masked in reports. To correct your data, contact the Registrar.</p></details>
-<p class="lm-switch">Already registered? <button class="lm-link" id="show-login" type="button">Return to log in</button></p>
-</div>
-</section>
-</div>
-</div>
-
-<script src="assets/js/api.js"></script>
-<script src="assets/js/landing.js"></script>
-</body>
+    <script src="assets/js/api.js"></script>
+    <script src="assets/js/landing.js"></script>
+    <script>
+      document.querySelectorAll(".pw-eye").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var input = document.getElementById(
+            btn.getAttribute("aria-controls"),
+          );
+          var show = input.type === "password";
+          input.type = show ? "text" : "password";
+          btn.setAttribute("aria-pressed", show);
+          btn.setAttribute(
+            "aria-label",
+            show ? "Hide password" : "Show password",
+          );
+        });
+      });
+    </script>
+  </body>
 </html>

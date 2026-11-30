@@ -9072,3 +9072,224 @@ FileNotFoundError: Configured SQLite database does not exist: C:\Users\User\DNSC
 2026-11-30 13:01:50,556 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 13:01:50] "[36mGET /assets/icons/registrar.svg HTTP/1.1[0m" 304 -
 2026-11-30 13:01:50,562 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 13:01:50] "[36mGET /assets/icons/admin.svg HTTP/1.1[0m" 304 -
 2026-11-30 13:01:50,563 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 13:01:50] "[36mGET /assets/icons/student.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:05:59,820 INFO werkzeug [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on http://127.0.0.1:8000
+2026-11-30 21:05:59,821 INFO werkzeug [33mPress CTRL+C to quit[0m
+2026-11-30 21:06:37,655 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:06:37] "GET / HTTP/1.1" 200 -
+2026-11-30 21:06:38,387 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:06:38] "[33mGET /assets/images/developers/developer4.jpg HTTP/1.1[0m" 404 -
+2026-11-30 21:06:38,960 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:06:38] "[33mGET /assets/images/developers/developer2.jpg HTTP/1.1[0m" 404 -
+2026-11-30 21:06:39,119 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:06:39] "[33mGET /assets/images/developers/developer5.jpg HTTP/1.1[0m" 404 -
+2026-11-30 21:06:39,126 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:06:39] "[33mGET /assets/images/developers/developer1.jpg HTTP/1.1[0m" 404 -
+2026-11-30 21:06:39,135 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:06:39] "GET /assets/icons/admin.svg HTTP/1.1" 200 -
+2026-11-30 21:06:39,137 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:06:39] "GET /assets/icons/registrar.svg HTTP/1.1" 200 -
+2026-11-30 21:06:39,140 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:06:39] "GET /assets/icons/contours.svg HTTP/1.1" 200 -
+2026-11-30 21:06:39,142 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:06:39] "GET /assets/css/login-modal.css?v=22 HTTP/1.1" 200 -
+2026-11-30 21:06:39,143 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:06:39] "GET /assets/icons/clearance.svg HTTP/1.1" 200 -
+2026-11-30 21:06:39,144 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:06:39] "GET /assets/css/landing.css?v=22 HTTP/1.1" 200 -
+2026-11-30 21:06:39,146 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:06:39] "GET /assets/js/api.js HTTP/1.1" 200 -
+2026-11-30 21:06:39,302 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:06:39] "GET /assets/icons/accounting.svg HTTP/1.1" 200 -
+2026-11-30 21:06:39,303 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:06:39] "GET /assets/icons/library.svg HTTP/1.1" 200 -
+2026-11-30 21:06:39,306 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:06:39] "[33mGET /assets/images/developers/developer3.jpg HTTP/1.1[0m" 404 -
+2026-11-30 21:06:39,308 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:06:39] "GET /assets/js/landing.js HTTP/1.1" 200 -
+2026-11-30 21:06:39,311 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:06:39] "GET /assets/icons/student-affairs.svg HTTP/1.1" 200 -
+2026-11-30 21:06:39,314 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:06:39] "GET /assets/icons/student.svg HTTP/1.1" 200 -
+2026-11-30 21:06:39,676 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:06:39] "GET /assets/icons/contours-light.svg HTTP/1.1" 200 -
+2026-11-30 21:06:40,104 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:06:40] "[36mGET /assets/icons/clearance.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:06:41,504 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:06:41] "GET /service-worker.js HTTP/1.1" 200 -
+2026-11-30 21:06:48,662 ERROR hub Exception on /api/auth/login [POST]
+Traceback (most recent call last):
+  File "C:\xampp\htdocs\Integrative-Prog\.venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\xampp\htdocs\Integrative-Prog\.venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\xampp\htdocs\Integrative-Prog\.venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\xampp\htdocs\Integrative-Prog\.venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\xampp\htdocs\Integrative-Prog\hub.py", line 655, in login
+    user = query_one(
+           ^^^^^^^^^^
+  File "C:\xampp\htdocs\Integrative-Prog\hub.py", line 153, in query_one
+    cursor = get_db().cursor()
+             ^^^^^^^^
+  File "C:\xampp\htdocs\Integrative-Prog\hub.py", line 103, in get_db
+    import pymysql
+ModuleNotFoundError: No module named 'pymysql'
+2026-11-30 21:06:48,666 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:06:48] "[35m[1mPOST /api/auth/login HTTP/1.1[0m" 500 -
+2026-11-30 21:07:22,911 ERROR hub Exception on /api/health [GET]
+Traceback (most recent call last):
+  File "C:\xampp\htdocs\Integrative-Prog\.venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\xampp\htdocs\Integrative-Prog\.venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\xampp\htdocs\Integrative-Prog\.venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\xampp\htdocs\Integrative-Prog\.venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\xampp\htdocs\Integrative-Prog\hub.py", line 642, in health
+    query_one("SELECT 1 AS ok")
+  File "C:\xampp\htdocs\Integrative-Prog\hub.py", line 153, in query_one
+    cursor = get_db().cursor()
+             ^^^^^^^^
+  File "C:\xampp\htdocs\Integrative-Prog\hub.py", line 103, in get_db
+    import pymysql
+ModuleNotFoundError: No module named 'pymysql'
+2026-11-30 21:07:22,911 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:07:22] "[35m[1mGET /api/health HTTP/1.1[0m" 500 -
+2026-11-30 21:10:16,513 INFO werkzeug [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on http://127.0.0.1:8000
+2026-11-30 21:10:16,513 INFO werkzeug [33mPress CTRL+C to quit[0m
+2026-11-30 21:10:22,371 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:22] "GET / HTTP/1.1" 200 -
+2026-11-30 21:10:22,885 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:22] "[36mGET /assets/css/login-modal.css?v=22 HTTP/1.1[0m" 304 -
+2026-11-30 21:10:22,887 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:22] "[36mGET /assets/css/landing.css?v=22 HTTP/1.1[0m" 304 -
+2026-11-30 21:10:22,964 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:22] "[33mGET /assets/images/developers/developer3.jpg HTTP/1.1[0m" 404 -
+2026-11-30 21:10:22,966 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:22] "[36mGET /assets/icons/student.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:10:22,966 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:22] "[36mGET /assets/icons/admin.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:10:22,967 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:22] "[36mGET /assets/icons/clearance.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:10:23,034 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:23] "[36mGET /assets/icons/registrar.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:10:23,034 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:23] "[36mGET /assets/icons/student-affairs.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:10:23,294 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:23] "[36mGET /assets/icons/contours-light.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:10:23,434 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:23] "[33mGET /assets/images/developers/developer5.jpg HTTP/1.1[0m" 404 -
+2026-11-30 21:10:23,436 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:23] "[36mGET /assets/icons/accounting.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:10:23,541 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:23] "[33mGET /assets/images/developers/developer1.jpg HTTP/1.1[0m" 404 -
+2026-11-30 21:10:23,545 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:23] "[36mGET /assets/icons/library.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:10:23,545 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:23] "[36mGET /assets/js/api.js HTTP/1.1[0m" 304 -
+2026-11-30 21:10:23,753 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:23] "[33mGET /assets/images/developers/developer2.jpg HTTP/1.1[0m" 404 -
+2026-11-30 21:10:23,754 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:23] "[33mGET /assets/images/developers/developer4.jpg HTTP/1.1[0m" 404 -
+2026-11-30 21:10:23,755 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:23] "[36mGET /assets/js/landing.js HTTP/1.1[0m" 304 -
+2026-11-30 21:10:23,755 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:23] "[36mGET /assets/icons/contours.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:10:24,030 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:24] "[36mGET /assets/icons/clearance.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:10:24,443 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:24] "[36mGET /assets/icons/clearance.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:10:25,758 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:25] "[36mGET /service-worker.js HTTP/1.1[0m" 304 -
+2026-11-30 21:10:32,469 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:32] "POST /api/auth/login HTTP/1.1" 200 -
+2026-11-30 21:10:32,750 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:32] "GET /modules/student/student.html HTTP/1.1" 200 -
+2026-11-30 21:10:33,088 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:33] "[36mGET /assets/icons/student.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:10:33,160 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:33] "GET /assets/css/portal.css HTTP/1.1" 200 -
+2026-11-30 21:10:33,242 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:33] "GET /assets/js/student.js HTTP/1.1" 200 -
+2026-11-30 21:10:33,409 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:33] "[36mGET /assets/icons/contours-light.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:10:33,416 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:33] "GET /assets/js/idle.js HTTP/1.1" 200 -
+2026-11-30 21:10:33,420 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:33] "[36mGET /assets/icons/clearance.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:10:33,421 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:33] "GET /assets/js/tables.js HTTP/1.1" 200 -
+2026-11-30 21:10:33,490 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:33] "[36mGET /assets/js/api.js HTTP/1.1[0m" 304 -
+2026-11-30 21:10:33,801 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:33] "[36mGET /assets/icons/clearance.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:10:33,803 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:33] "GET /api/auth/me HTTP/1.1" 200 -
+2026-11-30 21:10:33,982 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:33] "[36mGET /assets/icons/student.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:10:34,406 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:34] "GET /api/students/me/clearance HTTP/1.1" 200 -
+2026-11-30 21:10:34,408 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:34] "[35m[1mGET /api/slips/me HTTP/1.1[0m" 500 -
+2026-11-30 21:10:35,050 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:35] "[36mGET /assets/icons/accounting.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:10:35,215 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:35] "[36mGET /assets/icons/library.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:10:35,217 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:35] "[36mGET /assets/icons/student-affairs.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:10:35,276 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:35] "[36mGET /assets/icons/registrar.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:10:37,113 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:10:37] "[36mGET /service-worker.js HTTP/1.1[0m" 304 -
+2026-11-30 21:11:24,583 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:11:24] "GET /api/history HTTP/1.1" 200 -
+2026-11-30 21:11:26,050 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:11:26] "POST /api/auth/logout HTTP/1.1" 200 -
+2026-11-30 21:11:26,468 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:11:26] "GET /index.html HTTP/1.1" 200 -
+2026-11-30 21:11:26,694 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:11:26] "[33mGET /assets/images/developers/developer1.jpg HTTP/1.1[0m" 404 -
+2026-11-30 21:11:26,801 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:11:26] "[33mGET /assets/images/developers/developer5.jpg HTTP/1.1[0m" 404 -
+2026-11-30 21:11:26,802 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:11:26] "[36mGET /assets/css/landing.css?v=22 HTTP/1.1[0m" 304 -
+2026-11-30 21:11:26,883 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:11:26] "[33mGET /assets/images/developers/developer4.jpg HTTP/1.1[0m" 404 -
+2026-11-30 21:11:26,884 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:11:26] "[36mGET /assets/icons/registrar.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:11:26,885 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:11:26] "[36mGET /assets/icons/student.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:11:26,886 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:11:26] "[36mGET /assets/icons/student-affairs.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:11:26,887 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:11:26] "[33mGET /assets/images/developers/developer3.jpg HTTP/1.1[0m" 404 -
+2026-11-30 21:11:26,888 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:11:26] "[36mGET /assets/icons/accounting.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:11:26,889 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:11:26] "[36mGET /assets/icons/library.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:11:26,970 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:11:26] "[33mGET /assets/images/developers/developer2.jpg HTTP/1.1[0m" 404 -
+2026-11-30 21:11:26,971 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:11:26] "[36mGET /assets/icons/clearance.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:11:26,972 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:11:26] "[36mGET /assets/css/login-modal.css?v=22 HTTP/1.1[0m" 304 -
+2026-11-30 21:11:26,973 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:11:26] "[36mGET /assets/icons/admin.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:11:26,973 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:11:26] "[36mGET /assets/icons/contours.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:11:26,974 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:11:26] "[36mGET /assets/js/api.js HTTP/1.1[0m" 304 -
+2026-11-30 21:11:26,975 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:11:26] "[36mGET /assets/js/landing.js HTTP/1.1[0m" 304 -
+2026-11-30 21:11:27,292 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:11:27] "[36mGET /assets/icons/contours-light.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:11:27,701 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:11:27] "[36mGET /assets/icons/clearance.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:11:28,915 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:11:28] "[36mGET /service-worker.js HTTP/1.1[0m" 304 -
+2026-11-30 21:12:40,357 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:12:40] "GET /index.html HTTP/1.1" 200 -
+2026-11-30 21:12:40,611 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:12:40] "[33mGET /assets/images/developers/developer2.jpg HTTP/1.1[0m" 404 -
+2026-11-30 21:12:40,613 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:12:40] "[36mGET /assets/css/landing.css?v=22 HTTP/1.1[0m" 304 -
+2026-11-30 21:12:40,615 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:12:40] "[36mGET /assets/icons/clearance.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:12:40,618 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:12:40] "[36mGET /assets/icons/contours.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:12:40,673 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:12:40] "[33mGET /assets/images/developers/developer3.jpg HTTP/1.1[0m" 404 -
+2026-11-30 21:12:40,676 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:12:40] "[33mGET /assets/images/developers/developer4.jpg HTTP/1.1[0m" 404 -
+2026-11-30 21:12:40,677 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:12:40] "[33mGET /assets/images/developers/developer5.jpg HTTP/1.1[0m" 404 -
+2026-11-30 21:12:40,680 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:12:40] "[36mGET /assets/icons/student.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:12:40,682 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:12:40] "[36mGET /assets/icons/accounting.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:12:40,684 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:12:40] "GET /assets/css/login-modal.css?v=24 HTTP/1.1" 200 -
+2026-11-30 21:12:40,763 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:12:40] "[33mGET /assets/images/developers/developer1.jpg HTTP/1.1[0m" 404 -
+2026-11-30 21:12:40,767 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:12:40] "[36mGET /assets/icons/registrar.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:12:40,769 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:12:40] "[36mGET /assets/js/api.js HTTP/1.1[0m" 304 -
+2026-11-30 21:12:40,775 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:12:40] "[36mGET /assets/js/landing.js HTTP/1.1[0m" 304 -
+2026-11-30 21:12:40,776 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:12:40] "[36mGET /assets/icons/student-affairs.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:12:40,776 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:12:40] "[36mGET /assets/icons/library.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:12:40,778 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:12:40] "[36mGET /assets/icons/admin.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:12:40,957 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:12:40] "[36mGET /assets/icons/contours-light.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:12:41,234 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:12:41] "[36mGET /assets/icons/clearance.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:12:41,570 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:12:41] "[36mGET /assets/icons/clearance.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:12:42,790 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:12:42] "[36mGET /service-worker.js HTTP/1.1[0m" 304 -
+2026-11-30 21:14:01,997 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:01] "POST /api/auth/login HTTP/1.1" 200 -
+2026-11-30 21:14:02,261 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:02] "GET /modules/library/library.html HTTP/1.1" 200 -
+2026-11-30 21:14:02,923 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:02] "GET /assets/css/portal.css HTTP/1.1" 200 -
+2026-11-30 21:14:02,925 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:02] "[36mGET /assets/icons/contours-light.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:14:02,985 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:02] "GET /assets/js/vendor/jsQR.js HTTP/1.1" 200 -
+2026-11-30 21:14:02,985 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:02] "[36mGET /assets/js/api.js HTTP/1.1[0m" 304 -
+2026-11-30 21:14:03,508 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:03] "GET /assets/js/office.js HTTP/1.1" 200 -
+2026-11-30 21:14:03,508 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:03] "[36mGET /assets/js/idle.js HTTP/1.1[0m" 304 -
+2026-11-30 21:14:03,509 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:03] "GET /assets/js/scanner.js HTTP/1.1" 200 -
+2026-11-30 21:14:04,155 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:04] "[36mGET /assets/js/tables.js HTTP/1.1[0m" 304 -
+2026-11-30 21:14:04,157 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:04] "[36mGET /assets/icons/library.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:14:04,896 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:04] "[36mGET /assets/icons/clearance.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:14:05,143 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:05] "GET /api/auth/me HTTP/1.1" 200 -
+2026-11-30 21:14:05,805 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:05] "GET /api/offices/library/students HTTP/1.1" 200 -
+2026-11-30 21:14:06,229 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:06] "[36mGET /service-worker.js HTTP/1.1[0m" 304 -
+2026-11-30 21:14:06,235 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:06] "GET /api/offices/library/students HTTP/1.1" 200 -
+2026-11-30 21:14:13,070 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:13] "POST /api/auth/logout HTTP/1.1" 200 -
+2026-11-30 21:14:13,535 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:13] "GET /index.html HTTP/1.1" 200 -
+2026-11-30 21:14:13,944 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:13] "[36mGET /assets/css/landing.css?v=22 HTTP/1.1[0m" 304 -
+2026-11-30 21:14:14,194 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:14] "[33mGET /assets/images/developers/developer3.jpg HTTP/1.1[0m" 404 -
+2026-11-30 21:14:14,197 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:14] "[36mGET /assets/icons/student.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:14:14,199 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:14] "[36mGET /assets/icons/contours.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:14:14,201 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:14] "[36mGET /assets/icons/admin.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:14:14,276 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:14] "[33mGET /assets/images/developers/developer2.jpg HTTP/1.1[0m" 404 -
+2026-11-30 21:14:14,279 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:14] "[36mGET /assets/js/landing.js HTTP/1.1[0m" 304 -
+2026-11-30 21:14:14,365 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:14] "[33mGET /assets/images/developers/developer1.jpg HTTP/1.1[0m" 404 -
+2026-11-30 21:14:14,365 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:14] "[33mGET /assets/images/developers/developer4.jpg HTTP/1.1[0m" 404 -
+2026-11-30 21:14:14,367 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:14] "[33mGET /assets/images/developers/developer5.jpg HTTP/1.1[0m" 404 -
+2026-11-30 21:14:14,369 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:14] "[36mGET /assets/css/login-modal.css?v=24 HTTP/1.1[0m" 304 -
+2026-11-30 21:14:14,371 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:14] "[36mGET /assets/js/api.js HTTP/1.1[0m" 304 -
+2026-11-30 21:14:14,371 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:14] "[36mGET /assets/icons/clearance.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:14:14,372 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:14] "[36mGET /assets/icons/accounting.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:14:14,372 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:14] "[36mGET /assets/icons/library.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:14:14,374 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:14] "[36mGET /assets/icons/student-affairs.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:14:14,376 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:14] "[36mGET /assets/icons/registrar.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:14:14,824 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:14] "[36mGET /assets/icons/contours-light.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:14:15,096 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:15] "[36mGET /assets/icons/clearance.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:14:16,411 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:16] "[36mGET /service-worker.js HTTP/1.1[0m" 304 -
+2026-11-30 21:14:25,213 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:25] "POST /api/auth/login HTTP/1.1" 200 -
+2026-11-30 21:14:25,718 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:25] "GET /modules/admin/admin.html HTTP/1.1" 200 -
+2026-11-30 21:14:26,452 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:26] "[36mGET /assets/icons/contours-light.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:14:26,456 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:26] "[36mGET /assets/css/portal.css HTTP/1.1[0m" 304 -
+2026-11-30 21:14:26,458 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:26] "[36mGET /assets/icons/admin.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:14:26,698 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:26] "[36mGET /assets/js/tables.js HTTP/1.1[0m" 304 -
+2026-11-30 21:14:27,028 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:27] "[36mGET /assets/js/vendor/jsQR.js HTTP/1.1[0m" 304 -
+2026-11-30 21:14:27,095 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:27] "[36mGET /assets/js/idle.js HTTP/1.1[0m" 304 -
+2026-11-30 21:14:27,096 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:27] "GET /assets/js/admin.js HTTP/1.1" 200 -
+2026-11-30 21:14:27,099 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:27] "[36mGET /assets/js/scanner.js HTTP/1.1[0m" 304 -
+2026-11-30 21:14:27,101 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:27] "[36mGET /assets/js/api.js HTTP/1.1[0m" 304 -
+2026-11-30 21:14:27,766 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:27] "GET /api/auth/me HTTP/1.1" 200 -
+2026-11-30 21:14:27,828 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:27] "[36mGET /assets/icons/clearance.svg HTTP/1.1[0m" 304 -
+2026-11-30 21:14:28,347 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:28] "GET /api/offices/library/students HTTP/1.1" 200 -
+2026-11-30 21:14:28,430 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:28] "GET /api/offices/student-affairs/students HTTP/1.1" 200 -
+2026-11-30 21:14:28,431 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:28] "GET /api/offices/accounting/students HTTP/1.1" 200 -
+2026-11-30 21:14:28,437 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:28] "GET /api/offices/registrar/students HTTP/1.1" 200 -
+2026-11-30 21:14:29,079 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:29] "[36mGET /service-worker.js HTTP/1.1[0m" 304 -
+2026-11-30 21:14:30,823 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:30] "GET /api/reports/clearance?format=json HTTP/1.1" 200 -
+2026-11-30 21:14:31,224 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:31] "GET /api/admin/users HTTP/1.1" 200 -
+2026-11-30 21:14:31,881 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:31] "GET /api/admin/hold-summary HTTP/1.1" 200 -
+2026-11-30 21:14:32,281 INFO werkzeug 127.0.0.1 - - [30/Nov/2026 21:14:32] "GET /api/admin/automation HTTP/1.1" 200 -

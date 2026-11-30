@@ -225,7 +225,9 @@ tbody tr:hover td{background:var(--cream)}
 .split h2{font-size:1.4rem}
 .split-slip,.split-status{min-height:0;display:flex;flex-direction:column}
 .split-slip{align-items:stretch;padding-right:1.5rem;border-right:1px solid var(--line)}
-.split-slip .slip-card{flex:1;min-height:0;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.split-slip{overflow-y:auto}
+.split-slip>*{flex-shrink:0}
+.split-slip .slip-card{flex:1 0 auto;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .split-status .table-wrap{flex:1;min-height:0}
 .split-status .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
 
@@ -424,7 +426,9 @@ td.empty{text-align:center;color:#5A6B61}
 
 /* Verify slip */
 .verify-layout{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.5rem}
-body.admin #tab-verify .verify-layout{flex:0 0 auto;min-height:auto;overflow:visible}
+/* Verify tab has two stacked sections: keep their full height so they never overlap */
+#tab-verify .verify-layout{flex:0 0 auto;min-height:auto;overflow:visible}
+#tab-verify .verify-layout+.verify-layout{margin-top:1.5rem}
 .calendar-event-form{width:100%;margin:0}
 .calendar-event-form .btn{margin-top:.25rem}
 .calendar-actions{display:flex;flex-wrap:wrap;gap:.4rem}
