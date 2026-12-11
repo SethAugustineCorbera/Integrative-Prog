@@ -60,7 +60,7 @@ The Python server hosts the UI and API together. Confirm `http://127.0.0.1:8000/
 
 When using VS Code Ports or Dev Tunnels for port 8000, open that port's HTTPS forwarded URL. The UI will send API requests through the same forwarded origin. Restrict tunnel access to authorized users and do not expose real student data through a public tunnel.
 
-To try student sign-up, start the bundled mock Registrar as described in [Registrar integration](#5-registrar-integration), then run `python python.py sync-registrar`. Select **Register an account** on the login page, enter an active student number and the matching roster name, then create a username and a password of at least 12 characters. After successful registration, return to the login form and sign in with the username and password you chose. Staff and admin accounts must be provisioned by an administrator. See the [user guide](docs/user-guide.md) for the full login flow.
+Student self-registration is disabled. After synchronizing the Registrar masterlist, an administrator creates student accounts from **Users** and shares the initial password through an approved private channel. See the [user guide](docs/user-guide.md) for account provisioning and sign-in instructions.
 
 The browser UI and API share `http://127.0.0.1:8000` by default, so no separate web server or CORS setup is needed for local use. Do not expose the Flask development server to the public internet.
 
@@ -74,11 +74,11 @@ The runtime [SQLite schema](database/schema.sqlite.sql) includes account-managem
 
 ### Student flow
 
-1. Register from the login page if you are a student without an account, or sign in with the username/password issued for your role.
+1. Ask a Hub administrator to provision your student account, then sign in with the username/password issued to you.
 2. The API identifies the linked student record; users cannot select a role in the browser.
 3. **Clearance status** loads one record per required office. Missing office review is shown as HOLD, not silently treated as cleared.
 4. Visit the office named in each HOLD reason and wait for an authorized staff update.
-5. Open **Clearance slip** at any point to display your unique QR code and short code. The QR encodes the exact same `ECH-...` signed short code printed below it, so scanning the QR or entering the code uses the same verification path. The code is reused until its 30-day expiry, and verification always reads current office progress.
+5. Open **Clearance slip** after the first three offices clear you to display your QR and short code. The QR encodes the long signed token, which the Hub checks for authenticity and expiry; the separate `ECH-...` short code is a manual lookup alternative. The token is reused until its 30-day expiry, and verification always reads current office progress.
 6. Use **Deadline** to see the configured number of working days and the weekend/Philippine holidays skipped.
 7. **Log out** invalidates the server-side session.
 
@@ -88,18 +88,18 @@ The runtime [SQLite schema](database/schema.sqlite.sql) includes account-managem
 2. **Office queue** calls the Hub API and shows only that office's students. The role/office restriction is checked by the server, not trusted from the page.
 3. **Sign off** requires an explicit staff confirmation and reason; no office is automatically signed off when a record is loaded or an obligation is settled. **Place HOLD** requires a reason. Each change creates an audit event.
 4. **HOLD summary** lists unresolved records for the assigned office.
-5. **Verify slip** accepts the QR's signed short code, a manually entered short code, a legacy signed token, or a Student ID. The QR and short code are the same signed value and are checked for authenticity, revocation, and expiry before current office status is shown. Staff can continue to **Clearance Signing**, review the obligations, and explicitly click **Sign off now**. A Student ID lookup shows current status but does not verify a signed slip. Students cannot sign themselves off.
+5. **Verify slip** accepts the QR's signed token, a manually entered short code, or a Student ID. Signed slips are checked for authenticity, revocation, expiry, and current prerequisite status before the result is shown. Staff can continue to **Clearance Signing**, review the obligations, and explicitly click **Sign off now**. A Student ID lookup shows current status but does not verify a signed slip. Students cannot sign themselves off.
 
 ### Phone as a wireless scanner (Option 2)
 
 The Hub's scan field works with a phone scanner app that has a Windows/PC receiver and sends scans as keyboard input (sometimes called *keyboard wedge* mode). The phone does not need direct access to the Hub API.
 
-For app download links, pairing instructions, and troubleshooting, follow the step-by-step [phone setup guide](phone_setup.txt).
+For pairing and troubleshooting steps, see [Phone QR scanning steps](docs/user-guide.md#phone-as-a-wireless-scanner-option-2).
 
 1. Connect the phone and PC to the same trusted Wi-Fi network. Install the scanner app on the phone and its companion receiver on the PC, then pair them using the app's instructions. Allow the receiver through Windows Firewall for **Private networks only** if prompted.
 2. Sign in on the PC. Open **Verify Slip** in Admin for lookup-only access, or open **Verify Slip** in the assigned office account when preparing an office sign-off.
 3. Click the **Scan QR or Student ID** field so it has focus. In the phone app, enable sending the scan as keyboard text and, if available, append Enter/Return.
-4. Scan the student's QR (it types the same `ECH-...` short code printed on the slip) to verify it, or scan their Student ID barcode to look up current status. If the app does not append Enter, click **Verify or look up** on the PC.
+4. Scan the student's QR (it types the signed token) to verify it, or scan their Student ID barcode to look up current status. If the app does not append Enter, click **Verify or look up** on the PC.
 5. For office staff, choose **Continue to clearance signing**, review the office checks, and click **Sign off now** only after confirming there are no outstanding obligations. Admin verification is read-only; only staff assigned to the office can sign off.
 
 If scans appear in the wrong place, refocus the PC scan field and scan again. The existing Student ID, short-code, and token fields remain available for manual entry. Use a scanner app that pairs directly with the PC over your local network or Bluetooth; do not expose the Flask API to the public internet.
@@ -124,9 +124,11 @@ python python.py run-imports
 
 This local signing command demonstrates the contract; it does not replace the real source office's signature process. Processed data and manifest files move to `archive\`. Import activity is written to `logs\imports.log`.
 
+The IT312 starter-kit sidecars are signed with that kit's public demo key and use an older manifest format/timestamp; the Hub intentionally does not trust them as production signatures. For local synthetic testing, sync the starter Registrar roster, copy the XML/CSV files (without their sidecars) into `drop_folder\`, sign each copied file with the commands above using its correct source, then run `python python.py run-imports`. Check Admin → Import monitor for rejected rows. Unreturned book counts and fines, and accounting balances, must be present and valid; missing obligation fields are rejected rather than treated as zero.
+
 ## 4. Register students and provision staff/admin accounts
 
-Student records must already be present in the Registrar masterlist. Students can register from the login screen using their active student number and matching full name; registration does not grant staff or admin privileges. The roster check is not independent identity verification, so obtain approval and use an institution-approved verification process before deployment.
+Student records must already be present in the Registrar masterlist. Student Hub accounts are provisioned only by an administrator for active roster records; public self-registration is disabled. Use institution-approved identity verification before provisioning real accounts.
 
 Administrators should provision staff and admin accounts from PowerShell. The database must already contain the assigned office. Account creation prompts for the password without echoing it:
 
@@ -168,8 +170,8 @@ Keep that window open. The mock health endpoint is
 ```
 
 The bundled file has 40 synthetic records, including one LOA record which is
-synced as inactive. After sync, students can register with an active record or
-an admin can create their Hub accounts through **Users**. These students and
+synced as inactive. After sync, an admin can create Hub accounts for active records
+through **Users**. These students and
 example IDs/names are fictional; use the official Registrar service and its
 authorized URL/key for real school data.
 
@@ -229,7 +231,7 @@ The automated tests use temporary SQLite databases for isolation. Perform the br
 
 - [Solution design and R1–R18 traceability](docs/solution-design.md) — architecture, transformation impact, security, and requirement evidence.
 - [Basic system flow](docs/system-flow.md) — end-to-end data, role, and automation flow.
-- [User guide](docs/user-guide.md) — step-by-step setup, student registration/login, staff actions, and admin tasks.
+- [User guide](docs/user-guide.md) — step-by-step setup, admin-provisioned student login, staff actions, and admin tasks.
 - [API specification](docs/api-spec.md) — Hub routes, roles, request/response shapes, and errors.
 - [Data mapping and signed manifest contract](docs/data-mapping.md) — Registrar/CSV/XML fields, validation, and rejection behavior.
 - [Test report / Appendix G](docs/test-report.md) — individual automated cases plus the separate live-smoke evidence status.

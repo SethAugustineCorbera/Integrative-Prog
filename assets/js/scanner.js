@@ -25,6 +25,7 @@
     let stream = null;
     let running = false;
     let detector = null;
+    let frameErrorReported = false;
 
     function decodeCanvas() {
         const image = context.getImageData(0, 0, canvas.width, canvas.height);
@@ -59,22 +60,43 @@
             if (video.readyState >= 2 && video.videoWidth) {
                 let found = "";
                 if (detector) {
-                    const codes = await detector.detect(video);
-                    if (codes.length) found = codes[0].rawValue;
-                } else {
+                    try {
+                        const codes = await detector.detect(video);
+                        if (codes.length) found = codes[0].rawValue;
+                    } catch (error) {
+                        detector = null;
+                        status.textContent = "Using the built-in QR reader...";
+                    }
+                }
+                if (!found && window.jsQR) {
                     canvas.width = video.videoWidth;
                     canvas.height = video.videoHeight;
                     context.drawImage(video, 0, 0);
                     found = decodeCanvas();
                 }
-                if (found) { finish(found); return; }
+                if (found) {
+                    finish(found);
+                    return;
+                }
+                frameErrorReported = false;
+                status.textContent = "Point the camera at the student's QR code.";
             }
-        } catch (error) { /* keep scanning */ }
+        } catch (error) {
+            if (!frameErrorReported) {
+                frameErrorReported = true;
+                status.textContent = "Unable to read the camera image. Keep the QR centered and try again.";
+                console.error("QR camera frame could not be decoded:", error);
+            }
+        }
         setTimeout(function () { requestAnimationFrame(frame); }, 120);
     }
 
     async function start() {
         status.textContent = "Starting camera…";
+        if (window.isSecureContext === false) {
+            status.textContent = "Camera access requires HTTPS or localhost. Open the secure Hub URL or paste the signed token.";
+            return;
+        }
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
             status.textContent = "This browser cannot open the camera here. Use HTTPS or localhost, or paste the code instead.";
             return;
@@ -90,9 +112,16 @@
             running = true;
             frame();
         } catch (error) {
-            status.textContent = error && error.name === "NotAllowedError"
-                ? "Camera permission was denied. Allow camera access or paste the code instead."
-                : "No camera could be started. Paste the code instead.";
+            if (error && error.name === "NotAllowedError") {
+                status.textContent = "Camera permission was denied. Allow camera access in your browser settings, then try again.";
+            } else if (error && error.name === "NotFoundError") {
+                status.textContent = "No camera was found. Connect a camera or paste the signed token instead.";
+            } else if (error && error.name === "NotReadableError") {
+                status.textContent = "The camera is busy in another app. Close that app and try again.";
+            } else {
+                status.textContent = "The camera could not be started. Check browser permissions or paste the signed token.";
+                console.error("QR camera could not be started:", error);
+            }
         }
     }
 

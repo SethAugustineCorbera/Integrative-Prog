@@ -127,10 +127,10 @@
             <p class="panel-sub">Check a student's clearance slip through the Hub.</p>
             <div class="verify-layout">
                 <form id="verify-form" class="verify-form">
-                    <label for="slip-code-input">Signed short code</label>
+                    <label for="slip-code-input">Printed short code (ECH-...)</label>
                     <input type="text" id="slip-code-input" maxlength="24" autocomplete="off" placeholder="ECH-XXXXXX">
-                    <label for="slip-token-input">Or legacy signed token</label>
-                    <input type="text" id="slip-token-input" maxlength="512" autocomplete="off" placeholder="Paste a legacy signed token">
+                    <label for="slip-token-input">Or signed token from the QR</label>
+                    <input type="text" id="slip-token-input" maxlength="512" autocomplete="off" placeholder="Paste the long text scanned from the QR">
                     <button class="btn btn-outline" id="scan-open" type="button">Scan QR with camera</button>
                     <button class="btn" id="verify-btn" type="submit">Verify slip</button>
                 </form>

@@ -15,16 +15,18 @@
 <header class="topbar"><span id="role-label"></span><a class="btn btn-outline" href="../../auth/login.html">Log out</a></header>
 <section class="content">
 <h1>Clearance slip</h1>
-<p class="muted">Show this signed QR code or short code at any office for verification through the Hub.</p>
+<p class="muted">Your signed-token QR remains available for lookup while offices review your clearance. A hold still blocks Registrar final sign-off.</p>
 <div class="card slip">
 <h3>DNSC clearance slip</h3>
-<div>Loading...</div>
-<div class="muted">ID: Loading...</div>
-<div class="qr" id="qr"></div>
-<div class="code" id="slip-code">Loading...</div>
-<p class="muted">The QR contains the same signed short code printed below it. Scan the QR or enter that code manually. Student ID scans remain a separate roster lookup.</p>
+<div id="slip-name">Loading...</div>
+<div class="muted" id="slip-id">ID: Loading...</div>
+<p class="muted" id="slip-qr-label" hidden>Signed-token QR code - scan this image.</p>
+<div class="qr" id="qr" hidden></div>
+<p class="muted" id="slip-code-label" hidden>Manual ECH short code - not encoded in the QR:</p>
+<div class="code" id="slip-code" hidden></div>
+<p class="muted">The QR contains your signed token. The ECH short code printed below is a separate manual verification option. Student ID scans remain a separate roster lookup.</p>
 </div>
-<div class="note">Loading the signed QR code...</div>
+<div class="note" id="slip-note" role="status" aria-live="polite">Loading the signed QR code...</div>
 <div class="actions"><a class="btn btn-outline" href="../clearance-status/clearance-status.html">Back to status</a></div>
 </section>
 </main>

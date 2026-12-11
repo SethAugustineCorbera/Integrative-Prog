@@ -14,7 +14,21 @@ API/browser checks in [frontend-test-plan.md](./frontend-test-plan.md).
 
 | Run date | Environment | Cases | Passed | Failed | Evidence |
 |---|---|---:|---:|---:|---|
-| 2026-11-25 | Project Python environment, temporary SQLite test database | 91 | 91 | 0 | `python -m unittest discover -s tests -v`; exit code 0. |
+| 2026-12-02 | Project Python environment, temporary SQLite test database | 107 | 107 | 0 | `python -m unittest discover -s tests -v`; exit code 0. |
+
+A focused Node harness also exercised camera scanning with a native
+`BarcodeDetector` returning no result. The bundled `jsQR` fallback populated
+the signed-token field, submitted verification, and stopped the media stream.
+This does not replace testing with a physical camera; complete FE-28 in
+[frontend-test-plan.md](./frontend-test-plan.md) on the target browser/device.
+
+A focused API-client harness confirmed that an `ECH-...` value pasted into the
+token field is routed as a short code, while a long signed token remains a
+token. A mapping-only audit of the synthetic starter files (without changing
+the application database) mapped 25 of 29 Library rows, including 15 HOLDs,
+and 40 of 42 Accounting rows, including 21 HOLDs. It rejected 4 Library rows
+(unknown IDs, an impossible date, or a negative fine) and 2 Accounting rows
+(an unknown ID and a malformed record).
 
 The input/scenario is the named test and fixture in `tests/test_hub.py`.
 “Assertions passed” is the observed actual result: the test runner reported
@@ -53,10 +67,15 @@ individual test method contains the concrete fixture values and requests.
 | `test_library_xml_records_are_extracted` — valid Library XML | Borrower rows are parsed. | Assertions passed. | PASS |
 | `test_malformed_library_xml_is_rejected` — invalid XML bytes | Parser reports a rejection; no valid import is claimed. | Assertions passed. | PASS |
 | `test_library_issues_map_to_hold` — positive Library issues | Clearance maps to HOLD with a reason. | Assertions passed. | PASS |
+| `test_library_unpaid_fines_field_maps_to_hold` — starter-kit `unpaidFines` and `lastBorrowed` fields | Fine is mapped and a positive amount creates HOLD. | Assertions passed. | PASS |
+| `test_library_malformed_borrow_date_is_rejected` — impossible Library date | Row validation rejects the date. | Assertions passed. | PASS |
 | `test_zero_library_issues_map_to_cleared` — zero books/fines | Clearance maps to CLEARED. | Assertions passed. | PASS |
 | `test_accounting_thousands_separator_is_parsed` — CSV balance with grouping separator | Balance parses as a number. | Assertions passed. | PASS |
 | `test_negative_accounting_balance_is_rejected` — negative amount | Row is rejected by allow-list/business validation. | Assertions passed. | PASS |
+| `test_accounting_missing_balance_is_rejected` — accounting row without a balance | Row is rejected instead of being marked CLEARED. | Assertions passed. | PASS |
+| `test_accounting_malformed_payment_metadata_is_rejected` — non-numeric paid amount | Row is rejected. | Assertions passed. | PASS |
 | `test_import_applies_valid_rows_and_records_unknown_student` — valid row plus unknown student | Valid row applies; unknown-student row is logged as rejected. | Assertions passed. | PASS |
+| `test_library_imported_fine_updates_student_and_registrar_status` — signed import with unpaid Library fine | Library and dependent Registrar statuses are HOLD with the reason retained. | Assertions passed. | PASS |
 | `test_import_replay_nonce_is_rejected` — previously used manifest nonce | Replay is rejected. | Assertions passed. | PASS |
 | `test_tampered_import_file_is_rejected_before_mapping` — modified signed source file | File is rejected before row mapping or application. | Assertions passed. | PASS |
 
@@ -76,17 +95,13 @@ individual test method contains the concrete fixture values and requests.
 
 | Test case / input scenario | Expected result | Actual result | Status |
 |---|---|---|---|
-| `test_health_endpoint_checks_database` — health request with test database | API reports database health. | Assertions passed. | PASS |
+| `test_health_endpoint_checks_database` — health request with test database | API reports database health and sends no-store cache headers. | Assertions passed. | PASS |
 | `test_protected_route_rejects_missing_token` — protected request without bearer token | Request is unauthorized. | Assertions passed. | PASS |
 | `test_login_rejects_unknown_credentials` — unknown username/password | Login is rejected. | Assertions passed. | PASS |
 | `test_login_rejects_sql_injection_username` — SQL-injection-shaped username | Login is rejected without changing/querying unrelated records. | Assertions passed. | PASS |
 | `test_login_rejects_unknown_fields` — login JSON with unexpected field | Input is rejected by the allow-list. | Assertions passed. | PASS |
-| `test_student_registration_creates_account_that_can_log_in` — active matching roster record | Student account is created and can authenticate. | Assertions passed. | PASS |
-| `test_student_registration_rejects_mismatched_student_details` — student number/name mismatch | Registration is rejected and no account is created. | Assertions passed. | PASS |
-| `test_student_registration_explains_when_roster_is_empty` — no active roster records | Clear registration-block reason is returned. | Assertions passed. | PASS |
-| `test_student_registration_explains_when_configured_roster_is_empty` — configured but empty Registrar roster | Clear registration-block reason is returned. | Assertions passed. | PASS |
-| `test_student_registration_cannot_choose_staff_or_admin_role` — submitted privileged role | Public registration cannot create staff/admin. | Assertions passed. | PASS |
-| `test_student_registration_requires_a_strong_password` — password below policy | Registration is rejected. | Assertions passed. | PASS |
+| `test_public_student_registration_is_disabled` — valid active roster details posted publicly | API returns 403 `registration_disabled` and creates no account. | Assertions passed. | PASS |
+| `test_public_registration_cannot_create_privileged_accounts` — privileged role submitted to public route | API returns 403 `registration_disabled`. | Assertions passed. | PASS |
 | `test_student_gets_only_linked_clearance` — student requests own clearance | Response contains only the linked student's status. | Assertions passed. | PASS |
 | `test_student_cannot_read_office_queue` — student requests staff queue | Role guard denies access. | Assertions passed. | PASS |
 | `test_staff_reads_assigned_office_queue` — staff requests own office | Assigned-office queue is returned. | Assertions passed. | PASS |
@@ -105,9 +120,11 @@ individual test method contains the concrete fixture values and requests.
 | Test case / input scenario | Expected result | Actual result | Status |
 |---|---|---|---|
 | `test_student_on_hold_cannot_request_slip` — student with unresolved HOLD | Slip issuance is denied. | Assertions passed. | PASS |
-| `test_cleared_student_can_issue_and_verify_short_code` — cleared student and staff verification | Slip is issued and short code verifies. | Assertions passed. | PASS |
-| `test_slip_response_generates_qr_from_signed_short_code` — issued slip response | QR renderer receives the exact displayed signed short code and its SVG is returned. | Assertions passed. | PASS |
-| `test_slip_qr_renderer_returns_valid_svg` — signed-short-code QR generation | QR renderer returns parseable SVG with path data. | Assertions passed. | PASS |
+| `test_cleared_student_can_issue_and_verify_short_code` — cleared student and staff verification | Slip verifies; assigned staff see their office reason and Registrar sees all offices and progress. | Assertions passed. | PASS |
+| `test_prerequisite_hold_revokes_existing_slip` — gate office places a HOLD after slip issuance | Existing slip is revoked and no longer verifies. | Assertions passed. | PASS |
+| `test_slip_verification_rechecks_current_prerequisites` — prerequisite status changes outside normal route | Verification rejects and revokes the stale slip. | Assertions passed. | PASS |
+| `test_slip_response_generates_qr_from_signed_token` — issued slip response | QR renderer receives the exact signed token from the slip response and returns SVG. | Assertions passed. | PASS |
+| `test_slip_qr_renderer_returns_valid_svg` — signed-token QR generation | QR renderer returns parseable SVG with path data. | Assertions passed. | PASS |
 | `test_changed_slip_token_fails_signature` — modified signed token | Verification reports invalid signature. | Assertions passed. | PASS |
 | `test_expired_slip_is_not_verified` — expired slip | Verification reports invalid/expired. | Assertions passed. | PASS |
 | `test_public_json_report_masks_student_numbers` — public JSON report | Student numbers are masked. | Assertions passed. | PASS |
@@ -121,6 +138,7 @@ individual test method contains the concrete fixture values and requests.
 | `test_admin_can_create_staff_with_email_login_and_assignment` — valid staff account and office | Staff account is created with assignment. | Assertions passed. | PASS |
 | `test_admin_can_create_admin_account` — valid admin account | Admin account is created. | Assertions passed. | PASS |
 | `test_admin_can_create_student_only_for_existing_active_record` — active Registrar student | Linked student Hub account is created. | Assertions passed. | PASS |
+| `test_admin_card_registration_form_selects_active_students` — Admin Verify Slip card form | Card ID control matches its handler and active students are selectable. | Assertions passed. | PASS |
 | `test_admin_create_rejects_missing_office_and_short_password` — invalid staff assignment/password | Account creation is rejected. | Assertions passed. | PASS |
 | `test_admin_can_reset_password_and_revoke_existing_sessions` — admin password reset | New password is stored and old sessions are revoked. | Assertions passed. | PASS |
 | `test_admin_can_change_role_assignment_and_revoke_old_session` — role/assignment update | Account is updated and affected session is revoked. | Assertions passed. | PASS |

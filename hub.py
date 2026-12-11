@@ -417,6 +417,15 @@ def upsert_clearance(
     if source_office is None or source_office["code"] not in SLIP_GATE_OFFICES:
         return
 
+    revoked_at = datetime.now(timezone.utc).replace(tzinfo=None).strftime(
+        "%Y-%m-%d %H:%M:%S"
+    )
+    execute(
+        """UPDATE clearance_slips SET revoked_at = %s
+           WHERE student_id = %s AND revoked_at IS NULL""",
+        (revoked_at, student_id),
+    )
+
     blocker = query_one(
         """SELECT o.code
            FROM offices AS o
@@ -492,6 +501,7 @@ def clearance_for_student(student: dict[str, Any]) -> dict[str, Any]:
             {
                 "office": office["name"],
                 "office_code": office["code"],
+                "required_for_clearance": bool(office["required_for_clearance"]),
                 "status": status,
                 "reason": reason,
                 "updated_at": office["updated_at"],
@@ -597,6 +607,12 @@ def _insert_audit(
 
 @app.after_request
 def set_cors_headers(response: Response) -> Response:
+    if request.path.startswith("/api/"):
+        response.headers["Cache-Control"] = (
+            "no-store, no-cache, must-revalidate, max-age=0"
+        )
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
     origin = request.headers.get("Origin")
     if origin and origin in app.config["FRONTEND_ORIGINS"]:
         response.headers["Access-Control-Allow-Origin"] = origin
@@ -685,95 +701,12 @@ def login() -> Any:
 
 @app.post("/api/auth/register")
 def register_student() -> Any:
-    body = _json_body({"username", "password", "student_number", "full_name"})
-    if body is None:
-        return _error(
-            "Send a JSON object with username, password, student_number, and full_name only.",
-            400,
-            "invalid_body",
-        )
-    username = _required_text(body, "username", 80)
-    student_number = _required_text(body, "student_number", 40)
-    full_name = _required_text(body, "full_name", 160)
-    password = body.get("password")
-    if (
-        username is None
-        or len(username) < 3
-        or not re.fullmatch(r"[A-Za-z0-9._-]{3,80}", username)
-    ):
-        return _error(
-            "Username must be 3-80 characters using letters, numbers, '.', '_' or '-'.",
-            400,
-            "invalid_username",
-        )
-    if not isinstance(password, str) or len(password) < 12 or len(password) > 256:
-        return _error(
-            "Password must be between 12 and 256 characters.",
-            400,
-            "invalid_password",
-        )
-    if student_number is None or full_name is None:
-        return _error(
-            "Student number and full name are required.",
-            400,
-            "invalid_student",
-        )
-    roster = query_one("SELECT COUNT(*) AS active_count FROM students WHERE active = 1")
-    if roster is not None and roster["active_count"] == 0:
-        registrar_configured = (
-            bool(app.config["REGISTRAR_API_URL"])
-            and bool(app.config["REGISTRAR_API_KEY"])
-            and "replace-with" not in app.config["REGISTRAR_API_KEY"].lower()
-        )
-        if registrar_configured:
-            message = (
-                "No active Registrar records are loaded. Ask the Hub administrator "
-                "to sync the Registrar masterlist."
-            )
-        else:
-            message = (
-                "Student registration is not configured yet. Ask the Hub administrator "
-                "to add a valid Registrar API key and sync the masterlist."
-            )
-        return _error(
-            message,
-            503,
-            "student_roster_empty",
-        )
-    student = _find_student(student_number)
-    if (
-        student is None
-        or not student["active"]
-        or " ".join(student["full_name"].split()).casefold()
-        != " ".join(full_name.split()).casefold()
-    ):
-        return _error(
-            "Student details do not match an active Registrar record.",
-            400,
-            "student_not_verified",
-        )
-    existing = query_one(
-        "SELECT id FROM users WHERE username = %s OR student_id = %s LIMIT 1",
-        (username, student["id"]),
+    return _error(
+        "Student accounts are provisioned by a Hub administrator. "
+        "Contact your administrator for access.",
+        403,
+        "registration_disabled",
     )
-    if existing is not None:
-        return _error(
-            "An account already exists for that username or student record.",
-            409,
-            "account_exists",
-        )
-    import pymysql
-
-    try:
-        create_user(username, password, "student", student_number=student_number)
-    except (sqlite3.IntegrityError, pymysql.err.IntegrityError):
-        rollback()
-        return _error(
-            "An account already exists for that username or student record.",
-            409,
-            "account_exists",
-        )
-    return jsonify({"message": "Student account created. You can now sign in."}), 201
 
 
 @app.get("/api/auth/me")
@@ -822,7 +755,7 @@ def office_students(office_name: str) -> Any:
         return _error("status must be HOLD or CLEARED.", 400, "invalid_status")
     if office["code"] == "registrar":
         sql = """SELECT s.id AS internal_student_id, s.student_number, s.full_name,
-                        s.program, s.active,
+                        s.program, s.year_level, s.email, s.active,
                         COALESCE(c.status, 'HOLD') AS status,
                         COALESCE(c.reason, 'Awaiting office review.') AS reason,
                         c.updated_at,
@@ -1228,7 +1161,7 @@ def clearance_report() -> Any:
     )
 
 
-def _slip_qr_svg(token: str) -> str:
+def _slip_qr_svg(signed_token: str) -> str:
     import qrcode
     from qrcode.image.svg import SvgPathImage
 
@@ -1237,7 +1170,7 @@ def _slip_qr_svg(token: str) -> str:
         border=4,
         error_correction=qrcode.constants.ERROR_CORRECT_M,
     )
-    qr.add_data(token)
+    qr.add_data(signed_token)
     qr.make(fit=True)
     return qr.make_image(image_factory=SvgPathImage).to_string().decode("utf-8")
 
@@ -1253,11 +1186,11 @@ def my_slip() -> Any:
     if student is None:
         return _error("Student record was not found.", 404, "student_not_found")
     status = clearance_for_student(student)
-    if not status["slip_ready"]:
+    if not student["active"]:
         return _error(
-            "A clearance slip is available only after Library, Accounting, and Student Affairs have signed you off.",
+            "An inactive student cannot request a clearance QR code.",
             409,
-            "not_cleared",
+            "student_inactive",
         )
     now = datetime.now(timezone.utc)
     now_db = now.replace(tzinfo=None).strftime("%Y-%m-%d %H:%M:%S")
@@ -1328,9 +1261,10 @@ def my_slip() -> Any:
                 "program": student["program"],
             },
             "status": status["overall"],
+            "clearance_ready": status["slip_ready"],
             "public_code": public_code,
             "signed_token": token,
-            "qr_svg": _slip_qr_svg(public_code),
+            "qr_svg": _slip_qr_svg(token),
             "issued_at": issued.isoformat() if existing is not None else now.isoformat(),
             "expires_at": expires.isoformat(),
         }
@@ -1377,7 +1311,8 @@ def verify_slip() -> Any:
         ):
             return jsonify({"verified": False, "reason": "Invalid signature."})
         slip = query_one(
-            """SELECT c.*, s.student_number, s.full_name, s.program
+            """SELECT c.*, s.student_number, s.full_name, s.program,
+                      s.year_level, s.active
                FROM clearance_slips AS c JOIN students AS s ON s.id = c.student_id
                WHERE c.token_hash = %s""",
             (_token_digest(token),),
@@ -1386,7 +1321,8 @@ def verify_slip() -> Any:
         if not isinstance(code, str) or not re.fullmatch(r"ECH-[A-Z0-9]{6,12}", code.strip().upper()):
             return _error("Public code is malformed.", 400, "invalid_slip")
         slip = query_one(
-            """SELECT c.*, s.student_number, s.full_name, s.program
+            """SELECT c.*, s.student_number, s.full_name, s.program,
+                      s.year_level, s.active
                FROM clearance_slips AS c JOIN students AS s ON s.id = c.student_id
                WHERE c.public_code = %s""",
             (code.strip().upper(),),
@@ -1405,24 +1341,49 @@ def verify_slip() -> Any:
         "student_number": slip["student_number"],
         "full_name": slip["full_name"],
         "program": slip["program"],
-        "year_level": 0,
-        "active": 1,
+        "year_level": slip["year_level"],
+        "active": slip["active"],
     }
-    clearance = clearance_for_student(student)
-    _insert_audit("SLIP_VERIFIED", slip["student_id"], details={"code": slip["public_code"]})
-    commit()
-    return jsonify(
-        {
-            "verified": True,
-            "public_code": slip["public_code"],
-            "student": {
-                "full_name": slip["full_name"],
-                "student_number": slip["student_number"],
-            },
-            "overall": clearance["overall"],
-            "expires_at": expiry.isoformat(),
-        }
+    try:
+        clearance = clearance_for_card_user(student, g.user)
+    except ValueError as error:
+        return _error(str(error), 403, "office_forbidden")
+    _insert_audit(
+        "SLIP_VERIFIED",
+        slip["student_id"],
+        details={
+            "code": slip["public_code"],
+            "clearance_ready": clearance["slip_ready"],
+        },
     )
+    commit()
+    result = {
+        "verified": True,
+        "public_code": slip["public_code"],
+        "student": {
+            "full_name": slip["full_name"],
+            "student_number": slip["student_number"],
+            "program": slip["program"],
+            "year_level": slip["year_level"],
+        },
+        "overall": clearance["overall"],
+        "clearance_ready": clearance["slip_ready"],
+        "offices": clearance["offices"],
+        "expires_at": expiry.isoformat(),
+    }
+    if g.user["role"] != "staff" or g.user.get("office_code") == "registrar":
+        required = [
+            office for office in clearance["offices"]
+            if office["required_for_clearance"]
+        ]
+        cleared = sum(office["status"] == "CLEARED" for office in required)
+        total = len(required)
+        result["progress"] = {
+            "cleared": cleared,
+            "total": total,
+            "percent": round(cleared * 100 / total) if total else 0,
+        }
+    return jsonify(result)
 
 
 @app.post("/api/cards/register")

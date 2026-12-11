@@ -26,10 +26,11 @@ The file is UTF-8 XML. A borrower row is an element with a student identifier an
 | Source aliases | Target | Transformation | Reject condition |
 |---|---|---|---|
 | `student_number`, `student_id`, `student_no`, `student_num`, `id` | Match `students.student_number` | Trim text; match exact Registrar identifier. | Missing or unknown student. |
-| `unreturned_books`, `unreturned_book_count`, `books_unreturned`, `book_count` | `clearance_records.status/reason` | Non-negative numeric count. A count above zero produces HOLD. | Not numeric or negative. |
-| `fine`, `fines`, `fine_amount`, `library_fine` | `clearance_records.status/reason` | Parse non-negative decimal; optional `PHP`, `php`, `₱`, and thousands separators accepted. A positive amount produces HOLD. | Not numeric or negative. |
+| `unreturned_books`, `unreturned_book_count`, `books_unreturned`, `book_count` | `clearance_records.status/reason` | Required whole-number count; a count above zero produces HOLD. | Missing, non-numeric, fractional, or negative. |
+| `fine`, `fines`, `fine_amount`, `library_fine`, `unpaid_fine`, `unpaid_fines` | `clearance_records.status/reason` | Required non-negative decimal; optional `PHP`, `php`, `₱`, and thousands separators accepted. A positive amount produces HOLD. | Missing, non-numeric, or negative. |
+| `last_borrowed` | Validated source metadata | Optional ISO `YYYY-MM-DD` or `MM/DD/YYYY` date. | Present but impossible or malformed date. |
 
-The row is CLEARED only when the book count and fine are both zero. Missing values default to zero. A valid row with no issues is explicitly marked CLEARED.
+The row is CLEARED only when both required issue amounts are valid and zero. Missing values are rejected rather than being treated as zero. A valid row with no issues is explicitly marked CLEARED.
 
 ## Accounting CSV export
 
@@ -38,7 +39,9 @@ The file is UTF-8/UTF-8-BOM CSV and includes one header row.
 | Source aliases | Target | Transformation | Reject condition |
 |---|---|---|---|
 | `student_number`, `student_id`, `student_no`, `student_num`, `id` | Match `students.student_number` | Trim text; exact match against the Registrar masterlist. | Missing or unknown student. |
-| `balance`, `amount_due`, `tuition_balance`, `outstanding_balance`, `amount` | `clearance_records.status/reason` | Non-negative decimal; optional PHP marker and thousands separators accepted. Positive amount becomes HOLD; zero becomes CLEARED. | Not numeric or negative. |
+| `balance`, `amount_due`, `tuition_balance`, `outstanding_balance`, `amount` | `clearance_records.status/reason` | Required non-negative decimal; optional PHP marker and thousands separators accepted. Positive amount becomes HOLD; zero becomes CLEARED. | Missing, not numeric, or negative. |
+| `assessed`, `assessment`, `amount_assessed`; `paid`, `amount_paid`, `paid_amount` | Validated source metadata | Optional non-negative decimal values; validated when provided. | Present but non-numeric or negative. |
+| `last_payment_date`, `payment_date`, `last_paid_date` | Validated source metadata | Optional ISO `YYYY-MM-DD` date. | Present but impossible or malformed date. |
 
 ## Staff entry
 
@@ -61,4 +64,4 @@ Each import file has a sidecar named `<file-name>.manifest.json`:
 
 The HMAC covers the UTF-8 JSON object with sorted keys and compact separators after excluding `hmac_sha256` and `signature`. Verification checks source/file extension, filename, SHA-256, 24-hour timestamp window, HMAC, and nonce uniqueness before parsing data. An invalid manifest rejects the complete batch. A verified batch may be PARTIAL: valid rows are applied, while invalid rows are recorded by row number and reason. Original row contents and student identifiers are not written to the rejection log.
 
-The `python.py sign-manifest` helper is for locally generated synthetic files only. In production, the source office (or its trusted export service) must sign the manifest with the shared key.
+The `python.py sign-manifest` helper is for locally generated synthetic files only. The IT312 starter-kit sidecars use the kit's public demo key and an older format/timestamp; do not upload them unchanged to the Hub. For local testing, sync the starter Registrar roster, copy only the raw XML/CSV (not its sidecar) into `drop_folder\`, sign the copy with the Hub's configured local key, and import it. In production, the source office (or its trusted export service) must sign the manifest with the shared key.

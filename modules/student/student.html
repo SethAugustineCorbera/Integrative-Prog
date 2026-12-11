@@ -50,12 +50,14 @@
         <div class="panel split">
             <div class="split-slip">
                 <h2 id="h-slip">Clearance Slip</h2>
-                <p class="panel-sub">Show this signed QR code or short code at any office.</p>
+                <p class="panel-sub">The QR encodes your signed token. The ECH short code below is a separate manual verification option.</p>
                 <div class="slip-card">
                     <h3>DNSC clearance slip</h3>
                     <div class="slip-name" id="slip-name">&mdash;</div>
                     <div class="muted" id="slip-id"></div>
+                    <p class="muted" id="slip-qr-label" hidden>Signed-token QR code - scan this image.</p>
                     <div class="qr" id="qr" hidden></div>
+                    <p class="muted" id="slip-code-label" hidden>Manual ECH short code - not encoded in the QR:</p>
                     <div class="code" id="slip-code" hidden></div>
                     <p class="muted" id="slip-note">Loading your slip&hellip;</p>
                     <button class="btn" id="slip-download" type="button" hidden>Download clearance slip</button>

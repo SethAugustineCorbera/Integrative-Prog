@@ -181,6 +181,42 @@ async function loadReport() {
     if (!result.students.length) showEmpty(body, 3, "No students are available for the report.");
 }
 
+async function loadStudentSlip() {
+    const qr = document.getElementById("qr");
+    const code = document.getElementById("slip-code");
+    const note = document.getElementById("slip-note");
+    try {
+        const slip = await HubApi.mySlip();
+        if (typeof slip.qr_svg !== "string" || !slip.qr_svg.includes("<svg")) {
+            throw new Error("The Hub returned an invalid QR code. Refresh the page or contact an administrator.");
+        }
+        document.getElementById("slip-name").textContent = slip.student.full_name;
+        document.getElementById("slip-id").textContent = "ID: " + slip.student.student_number;
+        const image = document.createElement("img");
+        image.alt = "Signed-token QR code; the ECH code below is separate";
+        image.src = URL.createObjectURL(new Blob([slip.qr_svg], { type: "image/svg+xml" }));
+        qr.replaceChildren(image);
+        qr.hidden = false;
+        document.getElementById("slip-qr-label").hidden = false;
+        code.textContent = slip.public_code;
+        code.hidden = false;
+        document.getElementById("slip-code-label").hidden = false;
+        note.textContent = !slip.clearance_ready
+            ? "QR available for lookup. An office hold blocks Registrar final sign-off until all required offices clear you."
+            : slip.status === "CLEARED"
+                ? "Clearance complete. This signed QR and manual ECH code expire " + new Date(slip.expires_at).toLocaleString() + "."
+                : "All prerequisite offices are cleared. Present this signed QR or ECH code to the Registrar for final sign-off.";
+    } catch (error) {
+        qr.hidden = true;
+        code.hidden = true;
+        note.textContent = error.message || "The clearance QR code could not be loaded.";
+        if (error.status === 401) {
+            HubApi.clearSession();
+            location.href = "../../../index.html#login";
+        }
+    }
+}
+
 async function loadAudit() {
     const result = await HubApi.auditLog();
     const body = clearRows(document.querySelector("#audit-table tbody"));
@@ -449,10 +485,7 @@ async function loadAdminUsers(currentUser) {
             passwordForm.hidden = true;
             passwordForm.reset();
             if (Number(userId) === Number(currentUser.id)) {
-                sessionStorage.removeItem("token");
-                sessionStorage.removeItem("role");
-                sessionStorage.removeItem("user");
-                sessionStorage.setItem("loginNotice", response.message);
+                HubApi.clearSession(response.message);
                 location.href = "../../../index.html#login";
                 return;
             }
@@ -472,13 +505,23 @@ async function loadAdminUsers(currentUser) {
 
 async function loadVerifyForm() {
     const form = document.getElementById("verify-form");
+    const tableBody = document.querySelector(".content table tbody");
+    form.addEventListener("input", function () {
+        clearRows(tableBody);
+        showMessage("", false);
+    });
     form.addEventListener("submit", async function (event) {
         event.preventDefault();
         const code = document.getElementById("slip-code-input").value.trim();
         const token = document.getElementById("slip-token-input").value.trim();
+        const body = clearRows(tableBody);
+        if (!code && !token) {
+            showMessage("Enter a short code or a signed token.", true);
+            return;
+        }
+        showMessage("Checking the slip...", false);
         try {
             const result = await HubApi.verifySlip(token ? { token: token } : { code: code });
-            const body = clearRows(document.querySelector(".content table tbody"));
             const rows = [
                 ["Signature", result.verified ? "VERIFIED" : "NOT VERIFIED"],
                 ["Student", result.student ? result.student.full_name + " (" + result.student.student_number + ")" : ""],
@@ -486,6 +529,7 @@ async function loadVerifyForm() {
                 ["Clearance progress", result.progress
                     ? result.progress.cleared + " of " + result.progress.total + " required offices cleared (" + result.progress.percent + "%)"
                     : ""],
+                ["Expires", result.expires_at ? new Date(result.expires_at).toLocaleString() : ""],
                 ["Result", result.reason || "Valid signed clearance slip."]
             ];
             rows.forEach(function (item) {
@@ -498,12 +542,16 @@ async function loadVerifyForm() {
                 const row = body.insertRow();
                 cell(row, office.office);
                 statusCell(row, office.status);
+                const detail = body.insertRow();
+                cell(detail, office.office + " reason");
+                cell(detail, office.reason || "No details recorded.");
             });
             showMessage(
                 result.verified ? "Signed student QR is valid. Clearance progress is shown below." : result.reason,
                 !result.verified
             );
         } catch (error) {
+            clearRows(tableBody);
             showMessage(error.message, true);
         }
     });
@@ -558,6 +606,7 @@ function bindReportDownloads() {
 
 async function loadPage(user) {
     const folder = location.pathname.split("/").slice(-2, -1)[0];
+    if (folder === "clearance-slip" && user.role === "student") return loadStudentSlip();
     if (folder === "office-queue") return loadOfficeQueue(user, folder, "");
     if (folder === "hold-summary") return loadHoldSummary(user);
     if (folder === "import-monitor") {
@@ -597,7 +646,7 @@ async function loadPage(user) {
         document.querySelector(".topbar a.btn-outline").addEventListener("click", async function (event) {
             event.preventDefault();
             try { await HubApi.logout(); } catch (error) { showMessage(error.message, true); }
-            sessionStorage.clear();
+            HubApi.clearSession();
             location.href = "../../../index.html#login";
         });
         if (currentRole !== user.role && !(user.role === "admin" && currentRole === "staff")) {
@@ -608,7 +657,7 @@ async function loadPage(user) {
     } catch (error) {
         showMessage(error.message || "Unable to load Hub data.", true);
         if (error.status === 401) {
-            sessionStorage.clear();
+            HubApi.clearSession();
             location.href = "../../../index.html#login";
         }
     }

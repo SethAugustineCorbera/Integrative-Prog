@@ -30,7 +30,6 @@
         <a href="#summary" class="nav-link active" data-tab="summary">Summary</a>
         <a href="#master" class="nav-link" data-tab="master">Masterlist</a>
         <a href="#queue" class="nav-link" data-tab="queue">Clearance Signing</a>
-        <a href="#holds" class="nav-link" data-tab="holds">Not in Good Standing</a>
         <a href="#verify" class="nav-link" data-tab="verify">Verify Slip</a>
         <a href="#sign" class="nav-link" data-tab="sign">Sign a Student</a>
         <a href="#reports" class="nav-link" data-tab="reports">Reports</a>
@@ -82,7 +81,6 @@
                         <tbody id="attn-body"></tbody>
                     </table>
                 </div>
-                <p class="panel-sub"><a href="#holds">See the full Not in Good Standing list</a></p>
             </div>
         </div>
     </section>
@@ -93,12 +91,12 @@
             <h2 id="h-master">Official Student Masterlist</h2>
             <p class="panel-sub">Every student enrolled at DNSC. This list has nothing to do with clearance signing.</p>
             <div class="toolbar">
-                <input type="search" id="master-search" placeholder="Search student number, name or program" aria-label="Search the masterlist" maxlength="80" autocomplete="off">
+                <input type="search" id="master-search" placeholder="Search ID, name, program, year or email" aria-label="Search the masterlist" maxlength="80" autocomplete="off">
                 <span class="muted" id="master-count"></span>
             </div>
             <div class="table-wrap">
                 <table>
-                    <thead><tr><th>Student ID</th><th>Name</th><th>Program</th></tr></thead>
+                    <thead><tr><th>Student ID</th><th>Name</th><th>Program</th><th>Year Level</th><th>Email</th></tr></thead>
                     <tbody id="master-body"></tbody>
                 </table>
             </div>
@@ -148,10 +146,10 @@
             <p class="panel-sub">Check a student's clearance slip through the Hub.</p>
             <div class="verify-layout">
                 <form id="verify-form" class="verify-form">
-                    <label for="slip-code-input">Signed short code</label>
+                    <label for="slip-code-input">Printed short code (ECH-...)</label>
                     <input type="text" id="slip-code-input" maxlength="24" autocomplete="off" placeholder="ECH-XXXXXX">
-                    <label for="slip-token-input">Or legacy signed token</label>
-                    <input type="text" id="slip-token-input" maxlength="512" autocomplete="off" placeholder="Paste a legacy signed token">
+                    <label for="slip-token-input">Or signed token from the QR</label>
+                    <input type="text" id="slip-token-input" maxlength="512" autocomplete="off" placeholder="Paste the long text scanned from the QR">
                     <button class="btn btn-outline" id="scan-open" type="button">Scan QR with camera</button>
                     <button class="btn" id="verify-btn" type="submit">Verify slip</button>
                 </form>

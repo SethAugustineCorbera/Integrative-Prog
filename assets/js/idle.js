@@ -18,10 +18,13 @@
         + '<button class="btn btn-outline" id="idle-out" type="button">Log out now</button></div></form>';
     document.body.appendChild(dialog);
 
-    function signOut(message) {
-        try { if (window.HubApi && HubApi.logout) HubApi.logout().catch(function () {}); } catch (error) { /* ignore */ }
-        sessionStorage.clear();
-        sessionStorage.setItem("loginNotice", message);
+    async function signOut(message) {
+        try {
+            await HubApi.logout();
+        } catch (error) {
+            console.error("Hub logout request failed:", error);
+        }
+        HubApi.clearSession(message);
         location.href = "../../index.html#login";
     }
 

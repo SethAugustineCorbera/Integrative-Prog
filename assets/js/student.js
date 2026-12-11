@@ -16,7 +16,7 @@ function showMessage(text, isError) {
 }
 
 function goToLogin() {
-    sessionStorage.clear();
+    HubApi.clearSession();
     location.href = LOGIN_URL;
 }
 
@@ -279,6 +279,11 @@ async function drawSlip() {
 
     /* QR + code */
     y += 50;
+    ctx.textAlign = "center";
+    ctx.fillStyle = INK; ctx.font = font(22, 700);
+    ctx.fillText("SIGNED-TOKEN QR CODE - SCAN THIS IMAGE", W / 2, y);
+    ctx.textAlign = "left";
+    y += 30;
     const svgUrl = URL.createObjectURL(new Blob([slipData.qr_svg], { type: "image/svg+xml" }));
     try {
         const qr = await loadImage(svgUrl);
@@ -289,13 +294,17 @@ async function drawSlip() {
         y += size + 90;
     } finally { URL.revokeObjectURL(svgUrl); }
     ctx.textAlign = "center";
+    ctx.fillStyle = MUTED; ctx.font = font(22, 600);
+    ctx.fillText("MANUAL ECH SHORT CODE - NOT ENCODED IN THE QR", W / 2, y - 20);
     ctx.fillStyle = INK; ctx.font = "700 44px Consolas, 'Courier New', monospace";
-    ctx.fillText(slipData.public_code, W / 2, y);
+    ctx.fillText(slipData.public_code, W / 2, y + 35);
     ctx.fillStyle = MUTED; ctx.font = font(24, 400);
-    y += 50;
-    const instructions = slipData.status === "CLEARED"
-        ? "This clearance is complete. The signed QR code or short code expires " + new Date(slipData.expires_at).toLocaleString() + "."
-        : "Present this signed QR code or short code to the Registrar for final sign-off. It expires " + new Date(slipData.expires_at).toLocaleString() + ".";
+    y += 100;
+    const instructions = !slipData.clearance_ready
+        ? "This QR code is available for identity and clearance lookup, but final Registrar sign-off is blocked until every required office clears you. It expires " + new Date(slipData.expires_at).toLocaleString() + "."
+        : slipData.status === "CLEARED"
+            ? "This clearance is complete. The signed QR code or short code expires " + new Date(slipData.expires_at).toLocaleString() + "."
+            : "Present this signed QR code or short code to the Registrar for final sign-off. It expires " + new Date(slipData.expires_at).toLocaleString() + ".";
     wrapText(ctx, instructions, W - 2 * M - 80).forEach(function (line) { ctx.fillText(line, W / 2, y); y += 36; });
     ctx.fillStyle = SKY; ctx.fillRect(0, H - 90, W, 6);
     ctx.fillStyle = MUTED; ctx.font = font(22, 400);
@@ -354,6 +363,8 @@ document.getElementById("slip-download").addEventListener("click", async functio
 async function loadSlip() {
     const qr = document.getElementById("qr");
     const code = document.getElementById("slip-code");
+    const qrLabel = document.getElementById("slip-qr-label");
+    const codeLabel = document.getElementById("slip-code-label");
     const note = document.getElementById("slip-note");
     try {
         const data = await HubApi.mySlip();
@@ -365,24 +376,31 @@ async function loadSlip() {
         if (qr.dataset.imageUrl) URL.revokeObjectURL(qr.dataset.imageUrl);
         const imageUrl = URL.createObjectURL(new Blob([data.qr_svg], { type: "image/svg+xml" }));
         const image = document.createElement("img");
-        image.alt = "QR code containing the signed short code";
+        image.alt = "Signed-token QR code; the separate ECH manual code is below";
         image.src = imageUrl;
         qr.dataset.imageUrl = imageUrl;
         qr.replaceChildren(image);
         qr.hidden = false;
+        qrLabel.hidden = false;
         code.textContent = data.public_code;
         code.hidden = false;
+        codeLabel.hidden = false;
         slipData = data;
         document.getElementById("slip-download").hidden = false;
-        note.textContent = data.status === "CLEARED"
-            ? "All offices have signed. The QR code or short code confirms your completed clearance until "
+        note.textContent = !data.clearance_ready
+            ? "Your signed-token QR remains available for lookup while an office has you on hold. The hold and reason will appear when scanned, and Registrar final sign-off stays blocked until all required offices clear you. The ECH code below is a separate manual option. Expires "
                 + new Date(data.expires_at).toLocaleString() + "."
-            : "Your first three offices have cleared you. Show this QR code or short code to the Registrar for final sign-off; it expires "
-                + new Date(data.expires_at).toLocaleString() + ".";
+            : data.status === "CLEARED"
+                ? "All offices have signed. The QR encodes your signed token; the ECH code below is a separate manual verification option. Both are valid until "
+                    + new Date(data.expires_at).toLocaleString() + "."
+                : "Your first three offices have cleared you. Show the signed-token QR or the ECH short code below to the Registrar for final sign-off; it expires "
+                    + new Date(data.expires_at).toLocaleString() + ".";
     } catch (error) {
         if (error.status === 401) throw error;
         qr.hidden = true;
+        qrLabel.hidden = true;
         code.hidden = true;
+        codeLabel.hidden = true;
         slipData = null;
         document.getElementById("slip-download").hidden = true;
         // 409 = still on HOLD: not an error in the page, just no slip yet.
@@ -659,7 +677,7 @@ menuToggle.addEventListener("click", function () {
 });
 
 document.getElementById("logout-btn").addEventListener("click", async function () {
-    try { await HubApi.logout(); } catch (error) { /* session may already be gone */ }
+    try { await HubApi.logout(); } catch (error) { console.error("Hub logout request failed:", error); }
     goToLogin();
 });
 

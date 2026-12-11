@@ -1,7 +1,8 @@
 "use strict";
 
-const CACHE_NAME = "dnsc-clearance-shell-v36";
+const CACHE_NAME = "dnsc-clearance-shell-v43";
 const BASE_URL = new URL("./", self.registration.scope);
+const API_PATH = new URL("api/", BASE_URL).pathname;
 const APP_SHELL = [
   "index.html",
   "manifest.webmanifest",
@@ -67,6 +68,10 @@ self.addEventListener("fetch", function (event) {
   const request = event.request;
   const requestUrl = new URL(request.url);
   if (request.method !== "GET" || requestUrl.origin !== self.location.origin) return;
+  if (
+    requestUrl.pathname === API_PATH.slice(0, -1)
+    || requestUrl.pathname.indexOf(API_PATH) === 0
+  ) return;
   event.respondWith(
     fetch(request).then(function (response) {
       if (response.ok) {

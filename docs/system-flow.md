@@ -43,22 +43,18 @@ from an account form.
 The bundled Registrar mock is read-only and has no add-student page. Its
 synthetic demo roster can be extended in `registrar_students.json`; official
 records must come from the approved Registrar source. If there are no active
-roster records, student registration and admin creation of student accounts
+roster records and admin creation of student accounts
 are blocked. Do not enter fabricated records as official students.
 
 ## 3. Student flow
 
-1. A student selects **Register an account** from the login page.
-2. The student supplies their student number, the name matching the active
-   Registrar record, a unique username, and a password of at least 12
-   characters.
-3. The API verifies the student number and name against the active roster,
-   prevents duplicate accounts, and creates a student-role account.
-4. The student signs in and opens **Clearance status** to review office
+1. An administrator creates a student account linked to an active Registrar
+   record and shares the initial password through an approved private channel.
+2. The student signs in and opens **Clearance status** to review office
    decisions.
-5. Staff record a sign-off or HOLD. Once all required offices clear the student,
-   the student can issue a clearance slip with a QR for the same signed short
-   code printed beneath it; the legacy signed token remains available.
+3. Staff record a sign-off or HOLD. Once all required offices clear the student,
+   the student can issue a clearance slip with a QR containing the signed
+   token and a short code printed beneath it for manual entry.
 
 ## 4. Staff flow
 
@@ -107,7 +103,7 @@ are blocked. Do not enter fabricated records as official students.
 - Admin-only endpoints enforce role authorization in the API, not only in the
   page navigation.
 - Staff can change clearance records only for their assigned office.
-- QR codes are generated locally from the signed slip short code; the
+- QR codes are generated locally from the signed slip token; the
   verification API checks the stored signature, expiry, and revocation without
   an external QR service. Student ID scans remain roster lookups.
 - Run `database/migrations/001_user_management_audit.sql` once on an existing

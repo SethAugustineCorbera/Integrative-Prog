@@ -20,7 +20,7 @@ function showMessage(text, isError) {
 }
 
 function goToLogin() {
-    sessionStorage.clear();
+    HubApi.clearSession();
     location.href = LOGIN_URL;
 }
 
@@ -539,7 +539,10 @@ function renderMaster() {
     if (!body) return;
     const term = document.getElementById("master-search").value.trim().toLowerCase();
     const rows = students.filter(function (item) {
-        return !term || (item.student_number + " " + item.full_name + " " + (item.program || "")).toLowerCase().indexOf(term) !== -1;
+        return !term || (
+            item.student_number + " " + item.full_name + " " + (item.program || "") + " "
+            + (item.year_level || "") + " " + (item.email || "")
+        ).toLowerCase().indexOf(term) !== -1;
     });
     body.replaceChildren();
     rows.forEach(function (item) {
@@ -547,8 +550,10 @@ function renderMaster() {
         addCell(row, item.student_number);
         addCell(row, item.full_name);
         addCell(row, item.program || "");
+        addCell(row, item.year_level ? "Year " + item.year_level : "\u2014");
+        addCell(row, item.email || "\u2014");
     });
-    if (!rows.length) emptyRow(body, 3, students.length ? "No matching students." : "No students enrolled yet.");
+    if (!rows.length) emptyRow(body, 5, students.length ? "No matching students." : "No students enrolled yet.");
     document.getElementById("master-count").textContent = rows.length + " of " + students.length + " enrolled";
 }
 
@@ -746,15 +751,33 @@ function showResult(pairs) {
     document.getElementById("verify-empty").hidden = true;
 }
 
+function clearVerifyResult(message) {
+    const list = document.getElementById("verify-list");
+    list.replaceChildren();
+    list.hidden = true;
+    const empty = document.getElementById("verify-empty");
+    empty.textContent = message || "Enter a code or signed token to see the result.";
+    empty.hidden = false;
+}
+
 let verifiedRegistrarSlip = null;
 const verifyContinue = document.getElementById("verify-continue");
+const verifyForm = document.getElementById("verify-form");
 
-document.getElementById("verify-form").addEventListener("submit", async function (event) {
+verifyForm.addEventListener("input", function () {
+    verifiedRegistrarSlip = null;
+    if (verifyContinue) verifyContinue.hidden = true;
+    clearVerifyResult();
+    showMessage("", false);
+});
+
+verifyForm.addEventListener("submit", async function (event) {
     event.preventDefault();
     const code = document.getElementById("slip-code-input").value.trim();
     const token = document.getElementById("slip-token-input").value.trim();
     verifiedRegistrarSlip = null;
     if (verifyContinue) verifyContinue.hidden = true;
+    clearVerifyResult(code || token ? "Checking the slip..." : "");
     if (!code && !token) {
         showMessage("Enter a short code or a signed token.", true);
         return;
@@ -766,15 +789,27 @@ document.getElementById("verify-form").addEventListener("submit", async function
         const result = await HubApi.verifySlip(token ? { token: token } : { code: code });
         const pairs = [["Signature", badge(result.verified ? "VERIFIED" : "NOT VERIFIED")]];
         if (result.verified) {
-            pairs.push(["Student", result.student.full_name + " (" + result.student.student_number + ")"]);
+            pairs.push(["Student", result.student.full_name + " (" + result.student.student_number + ")"
+                + (result.student.program ? " · " + result.student.program : "")]);
             pairs.push(["Overall", badge(result.overall)]);
+            if (result.progress) {
+                pairs.push(["Clearance progress", result.progress.cleared + " of "
+                    + result.progress.total + " required offices cleared ("
+                    + result.progress.percent + "%)"]);
+            }
             if (result.expires_at) pairs.push(["Expires", new Date(result.expires_at).toLocaleString()]);
-            pairs.push(["Result", "Valid signed clearance slip."]);
+            (result.offices || []).forEach(function (item) {
+                pairs.push([item.office, badge(item.status)]);
+                pairs.push([item.office + " reason", item.reason || "No details recorded."]);
+            });
+            pairs.push(["Result", result.clearance_ready
+                ? "Valid signed clearance slip."
+                : "Signed token is valid for lookup, but clearance is on hold; Registrar sign-off is blocked."]);
         } else {
             pairs.push(["Result", result.reason || "Slip could not be verified."]);
         }
         showResult(pairs);
-        if (result.verified && verifyContinue && OFFICE === "registrar") {
+        if (result.verified && result.clearance_ready && verifyContinue && OFFICE === "registrar") {
             if (registrarTarget && result.student.student_number !== registrarTarget.student_number) {
                 showMessage("This QR belongs to " + result.student.full_name + ", not the selected student.", true);
             } else {
@@ -788,7 +823,10 @@ document.getElementById("verify-form").addEventListener("submit", async function
         }
     } catch (error) {
         if (error.status === 401) goToLogin();
-        else showMessage(error.message, true);
+        else {
+            clearVerifyResult("This slip could not be verified. See the message above.");
+            showMessage(error.message, true);
+        }
     } finally {
         button.disabled = false;
     }
@@ -1575,7 +1613,7 @@ menuToggle.addEventListener("click", function () {
 });
 
 document.getElementById("logout-btn").addEventListener("click", async function () {
-    try { await HubApi.logout(); } catch (error) { /* session may already be gone */ }
+    try { await HubApi.logout(); } catch (error) { console.error("Hub logout request failed:", error); }
     goToLogin();
 });
 

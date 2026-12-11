@@ -35,7 +35,6 @@
         <a href="#audit" class="nav-link" data-tab="audit">Audit Log</a>
         <a href="#events" class="nav-link" data-tab="events">Calendar Events</a>
         <a href="#verify" class="nav-link" data-tab="verify">Verify Slip</a>
-        <a href="#api" class="nav-link" data-tab="api">API Reference</a>
         <button class="logout" id="logout-btn" type="button">Log out</button>
     </nav>
 </aside>
@@ -84,7 +83,7 @@
             <h2 id="h-imports">Import Monitor</h2>
             <p class="panel-sub">Upload a signed office export, sync the Registrar masterlist, and review rejected records.</p>
             <div class="verify-layout">
-                <form id="import-form" class="verify-form form-card">
+                <form id="import-form" class="verify-form form-card" novalidate>
                     <h3>Signed import</h3>
                     <label for="import-file">Library XML or Accounting CSV</label>
                     <input id="import-file" type="file" accept=".xml,.csv" required>
@@ -233,7 +232,7 @@
                         <div class="day-info-date" id="admin-cal-day-date">Pick a date</div>
                         <div class="muted" id="admin-cal-day-text">Select a day to view, add, or edit its events.</div>
                     </div>
-                    <form id="calendar-event-form" class="verify-form form-card calendar-event-form">
+                    <form id="calendar-event-form" class="verify-form form-card calendar-event-form" novalidate>
                         <h3 id="calendar-event-form-title">Add an event</h3>
                         <input type="hidden" id="calendar-event-id">
                         <label for="calendar-event-title">Event title</label>
@@ -263,11 +262,11 @@
             <h2 id="h-verify">Verify Slip</h2>
             <p class="panel-sub">Verify a signed slip, register a student's RFID card, or look up a student by card.</p>
             <div class="verify-layout">
-                <form id="verify-form" class="verify-form">
-                    <label for="slip-code-input">Signed short code</label>
+                <form id="verify-form" class="verify-form" novalidate>
+                    <label for="slip-code-input">Printed short code (ECH-...)</label>
                     <input type="text" id="slip-code-input" maxlength="24" autocomplete="off" placeholder="ECH-XXXXXX">
-                    <label for="slip-token-input">Or legacy signed token</label>
-                    <input type="text" id="slip-token-input" maxlength="512" autocomplete="off" placeholder="Paste a legacy signed token">
+                    <label for="slip-token-input">Or signed token from the QR</label>
+                    <input type="text" id="slip-token-input" maxlength="512" autocomplete="off" placeholder="Paste the long text scanned from the QR">
                     <button class="btn btn-outline" id="scan-open" type="button">Scan QR with camera</button>
                     <button class="btn" id="verify-btn" type="submit">Verify slip</button>
                 </form>
@@ -278,21 +277,23 @@
                 </div>
             </div>
             <div class="verify-layout">
-                <form id="card-register-form" class="verify-form form-card">
+                <form id="card-register-form" class="verify-form form-card" novalidate>
                     <h3>Register an RFID card</h3>
                     <label for="card-register-id">Card ID (scan the card)</label>
-                    <input type="text" id="card-regiaster-id" maxlength="128" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Scan the card, then enter the Student ID" required>
-                    <label for="card-register-student">Student ID</label>
-                    <input type="text" id="card-register-student" maxlength="40" autocomplete="off" placeholder="Exact student number" required>
+                    <input type="text" id="card-register-id" maxlength="128" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Scan or enter the card ID" required>
+                    <label for="card-register-student">Student</label>
+                    <select id="card-register-student" required>
+                        <option value="" selected disabled>Loading active students...</option>
+                    </select>
                     <button class="btn" id="card-register-btn" type="submit">Register card</button>
                 </form>
                 <div class="result-card" aria-live="polite">
                     <h3>Card registration</h3>
-                    <p id="card-register-result" class="result-empty">Scan a card and enter the student's exact ID. Re-registering replaces that student's previous card.</p>
+                    <p id="card-register-result" class="result-empty">Scan a card, then choose the student from the active Registrar list. Re-registering replaces that student's previous card.</p>
                 </div>
             </div>
             <div class="verify-layout">
-                <form id="card-lookup-form" class="verify-form form-card">
+                <form id="card-lookup-form" class="verify-form form-card" novalidate>
                     <h3>Check a registered card</h3>
                     <label for="card-lookup-input">Card ID (scan the card)</label>
                     <input type="text" id="card-lookup-input" maxlength="128" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Scan a registered card" required>
@@ -364,7 +365,7 @@
                 <label for="acc-full-name">Full name</label>
                 <input type="text" id="acc-full-name" maxlength="160" autocomplete="off">
                 <label for="acc-email">Email</label>
-                <input type="text" id="acc-email" maxlength="160" autocomplete="off">
+                <input type="email" id="acc-email" maxlength="160" autocomplete="off">
             </div>
         </div>
         <div id="acc-staff" hidden>

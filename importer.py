@@ -33,8 +33,12 @@ MAX_IMPORT_BYTES = 10 * 1024 * 1024
 KEY_ALIASES = {
     "student_number": {"studentnumber", "studentid", "studentno", "studentnum", "id"},
     "book_count": {"unreturnedbooks", "unreturnedbookcount", "booksunreturned", "bookcount"},
-    "fine": {"fine", "fines", "fineamount", "libraryfine"},
+    "fine": {"fine", "fines", "fineamount", "libraryfine", "unpaidfine", "unpaidfines"},
     "balance": {"balance", "amountdue", "tuitionbalance", "outstandingbalance", "amount"},
+    "assessed": {"assessed", "assessment", "amountassessed"},
+    "paid": {"paid", "amountpaid", "paidamount"},
+    "last_borrowed": {"lastborrowed", "lastborroweddate"},
+    "last_payment_date": {"lastpaymentdate", "paymentdate", "lastpaiddate"},
 }
 
 
@@ -176,13 +180,35 @@ def _positive_number(raw: str | None, field: str) -> Decimal:
     return amount
 
 
+def _required_number(raw: str | None, field: str) -> Decimal:
+    if raw is None or not raw.strip():
+        raise ValueError("{} is missing.".format(field))
+    return _positive_number(raw, field)
+
+
+def _validate_source_date(raw: str | None, field: str) -> None:
+    if raw is None or not raw.strip():
+        return
+    value = raw.strip()
+    for date_format in ("%Y-%m-%d", "%m/%d/%Y"):
+        try:
+            datetime.strptime(value, date_format)
+            return
+        except ValueError:
+            continue
+    raise ValueError("{} is not a valid date.".format(field))
+
+
 def _map_record(source: str, row: dict[str, str], row_number: int) -> dict[str, Any]:
     student_number = row.get("student_number", "").strip()
     if not student_number or len(student_number) > 40:
         raise ValueError("Student ID is missing or invalid.")
     if source == "library":
-        book_count = _positive_number(row.get("book_count"), "unreturned book count")
-        fine = _positive_number(row.get("fine"), "fine amount")
+        _validate_source_date(row.get("last_borrowed"), "last-borrowed date")
+        book_count = _required_number(row.get("book_count"), "unreturned book count")
+        fine = _required_number(row.get("fine"), "unpaid fine amount")
+        if book_count != book_count.to_integral_value():
+            raise ValueError("Unreturned book count must be a whole number.")
         reasons = []
         if book_count:
             reasons.append("{} unreturned book(s)".format(book_count.normalize()))
@@ -194,7 +220,11 @@ def _map_record(source: str, row: dict[str, str], row_number: int) -> dict[str, 
             "status": "HOLD" if reasons else "CLEARED",
             "reason": "; ".join(reasons) or "No outstanding books or fines in the latest Library export.",
         }
-    balance = _positive_number(row.get("balance"), "accounting balance")
+    _validate_source_date(row.get("last_payment_date"), "last-payment date")
+    for field in ("assessed", "paid"):
+        if row.get(field) is not None and row[field].strip():
+            _positive_number(row[field], "accounting " + field)
+    balance = _required_number(row.get("balance"), "accounting balance")
     return {
         "row_reference": str(row_number),
         "student_number": student_number,

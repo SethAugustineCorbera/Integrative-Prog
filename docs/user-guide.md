@@ -4,7 +4,7 @@
 
 The operator starts the Python Hub, which serves both the browser pages and API, then signs in with an account created for the correct role. XAMPP is not required. The Hub stores data in SQLite; the browser never connects directly to the database file.
 
-## Student account says the Registrar record is missing?
+## Provisioning a student account
 
 The Hub does **not** have a Registrar data-entry page. The Registrar system is the
 official masterlist and is read through the Registrar API. The Hub's
@@ -13,13 +13,11 @@ cannot add students to the Registrar system. The **Users** page creates Hub
 accounts for students already present in the synced roster; it does not create
 Registrar records.
 
-The bundled starter kit has now been configured locally and its synthetic
-roster has been synced: 40 records total, 39 active and one LOA/inactive.
-Student self-registration can now use an active starter-kit record. These
-records are fictional, for local testing only, and are not official student
-records.
+Student self-registration is disabled. A Hub administrator must create an
+account for a student with an active, synchronized Registrar record. The
+bundled starter-kit records are fictional and for local testing only.
 
-### Step-by-step: make a student able to register and log in
+### Step-by-step: make a student able to log in
 
 1. **Choose the roster source.** The repository now includes
    `IT312_Final_Project_Starter_Kit`, whose read-only mock serves 40 synthetic
@@ -81,7 +79,7 @@ records.
    ```
 
    Leave this window running. Its health endpoint is
-   `http://127.0.0.1:8001/api/v1/health`. One ready-to-register synthetic
+   `http://127.0.0.1:8001/api/v1/health`. One active synthetic
    example from the bundled data is student number `2026-29417`, name
    `Mark D. Navarro`. No Hub account has been created for it yet.
 5. **Restart the Python API.** In the PowerShell window running the Hub API,
@@ -109,17 +107,11 @@ records.
    503 once per ten requests; the Hub client retries temporary server errors.
    If sync reports zero records, check that the source roster actually contains
    active records.
-7. **Create the Hub account.** Once sync succeeds, use either option:
-   - **Student self-registration:** Open
-     `http://127.0.0.1:8000/`, choose **Register an account**, and
-     enter the student's exact roster student number and name, a unique
-     username, and a password of at least 12 characters. Return to login and
-     sign in with that new username/password.
-   - **Admin-created account:** Sign in as an admin, open **Users**, choose
-     **Student** in **Create account**, select the active student record, enter
-     a unique username and initial password (at least 12 characters), confirm
-     the password, and click **Create account**. Give the initial password to
-     the student privately. The Hub does not email it.
+7. **Create the Hub account.** Sign in as an admin, open **Users**, choose
+   **Student** in **Create account**, select the active student record, enter
+   a unique username and initial password (at least 12 characters), confirm
+   the password, and click **Create account**. Give the initial password to
+   the student through an approved private channel. The Hub does not email it.
 8. **Verify login.** Return to the login page, enter the Hub username and
    password, and select **Log in**. A successful student login opens the
    student page. The login is a Hub account; the student does not log
@@ -127,12 +119,12 @@ records.
 
 ### What common messages mean
 
-- **“Student registration is not configured yet” / “No active Registrar
-  records are loaded”**: the Registrar API key is missing/placeholder, sync has
-  not run, or the returned roster has no active students. Complete steps 1–6.
-- **Student number/name do not match**: compare the entered values with the
-  official active Registrar record. Use the same student number and name; the
-  Hub ignores extra spaces and letter case in the name.
+- **“No active Registrar records are loaded”**: the Registrar API key is
+  missing/placeholder, sync has not run, or the returned roster has no active
+  students. Complete steps 1–6 before creating the account.
+- **Student account cannot be created**: confirm the selected record exists
+  and is active in the synchronized Registrar masterlist. Public
+  self-registration is disabled; contact a Hub administrator.
 - **Account already exists**: that student already has a Hub account, or the
   chosen username is already used. Try the existing login. If the student
   cannot access the account, an admin can set a new password from **Users**.
@@ -144,18 +136,17 @@ records.
 
 ## Student
 
-### Register and sign in
+### Get an account and sign in
 
-1. Make sure your active student record has already been synchronized from the Registrar masterlist. If it has not, ask the Hub administrator to follow **Step-by-step: make a real student able to register and log in** above.
-2. On the login page select **Register an account** and enter your student number, the matching name on the Registrar record, a username, and a password of at least 12 characters.
-3. After the account is created, enter the new username and password on the login form and select **Log in**.
-4. If registration says the details do not match, contact the Registrar or Hub administrator to confirm the roster entry. Public registration is student-only; it is not an independent identity-verification method.
+1. Ask the Hub administrator to confirm your active Registrar record and create your student account.
+2. Receive your username and initial password through an approved private channel.
+3. Enter those credentials on the login page and select **Log in**. Contact the administrator if you need a password reset; public self-registration is disabled.
 
 After signing in:
 
 1. Review the overall result and each required office's CLEARED/HOLD status and reason.
 2. Resolve holds with the named office. The student view is read-only.
-3. After Library, Accounting, and Student Affairs have all signed you off, open **Clearance slip**. Show its QR code or short code to the Registrar for the final review. The QR encodes the same `ECH-...` value printed below it; the code is reused until it expires after 30 days.
+3. After Library, Accounting, and Student Affairs have all signed you off, open **Clearance slip**. Show its QR code or short code to the Registrar for the final review. The QR encodes the signed token; the `ECH-...` short code printed below it is available for manual entry. Both are reused until the slip expires after 30 days.
 4. Open **Deadline** for the configured number of working days and the Philippine holidays/weekends skipped.
 5. Use **Log out** to invalidate the API session.
 
@@ -163,30 +154,31 @@ After signing in:
 
 1. Sign in with an account assigned to your office.
 2. Use **Office queue** to review every active student and that office's current status. A staff account cannot access another office's queue.
+   Registrar staff can also open **Masterlist** to review student ID, name, program, year level, and email. Search supports all of these fields; an unavailable email is shown as —.
 3. Check the authoritative office record and settle outstanding obligations. The Library, Accounting, and Student Affairs workflows may clear an eligible student once their checks pass; add a HOLD with a clear reason when an outstanding item exists. A HOLD or unreviewed requirement in any of those three offices also places Registrar on HOLD. Clearing the office requirement does not clear Registrar; final sign-off still requires Registrar staff to verify the student's signed QR/code.
 4. Use **HOLD summary** for the office's current unresolved records.
-5. Use **Verify Slip** to enter a signed short code or legacy signed token, or scan a registered RFID card in the card field. A card scan identifies the student and shows current clearance only; it is not proof of a signed slip. Non-Registrar staff see only their own office's status; Registrar staff can see all offices.
-6. After a successful card lookup, select **Review and continue to signing** and check the obligations. A staff account can sign only for its assigned office. Registrar staff must first verify the student's signed QR/code, confirm an active masterlist record and all three office sign-offs, then complete the final sign-off. A HOLD or unreviewed requirement in Library, Accounting, or Student Affairs keeps Registrar on HOLD. Resolving it does not automatically clear Registrar. A card scan or slip verification alone never signs a student off. Students can view their own status but cannot sign themselves off.
+5. Use **Verify Slip** to scan the student's QR (it encodes the long signed token), paste that token, or enter the separate printed `ECH-...` short code. An authentic QR can verify for lookup while an office is on HOLD; the result shows the office statuses and reasons visible to your role and indicates that clearance is not ready. A registered RFID card scan identifies the student and shows current clearance only; it is not proof of a signed slip. Non-Registrar staff see only their own office's details; Registrar staff can see all offices.
+6. After a successful card lookup, select **Review and continue to signing** and check the obligations. A staff account can sign only for its assigned office. Registrar staff must first verify the student's signed QR/code, confirm an active masterlist record and all three office sign-offs, then complete the final sign-off. A HOLD or unreviewed requirement in Library, Accounting, or Student Affairs keeps Registrar on HOLD and blocks the final-sign-off action. Resolving it does not automatically clear Registrar. A card scan or slip verification alone never signs a student off. Students can view their own status and request a QR for lookup while on HOLD, but cannot sign themselves off.
 7. Every sign-off and hold action is recorded in the admin audit log.
 
 ### Phone as a wireless scanner (Option 2)
 
 Use a phone QR/barcode scanner app with a PC/Windows receiver that sends each scan as keyboard input (keyboard-wedge mode). This is the simplest local-network setup: the phone sends text to the PC receiver, and the Hub browser processes it; the phone does not connect directly to the Python API.
 
-For the full beginner walkthrough, including official Android/iPhone and Windows downloads, pairing, testing, and troubleshooting, see the repository's [phone setup guide](../phone_setup.txt).
+The following steps cover pairing, testing, and troubleshooting without exposing the Hub API to the network.
 
 1. Connect the PC and phone to the same trusted Wi-Fi. Install the scanner app and its PC receiver, then pair them as directed by the app. If Windows Firewall prompts, allow the receiver on **Private networks only**.
 2. On the PC, sign in and open **Verify Slip**. Admin can register and look up cards; use the office account assigned to the student's office for sign-off.
-3. Focus the card-ID field in the PC browser. In the phone scanner app, enable sending scanned text to the paired PC and set an Enter/Return suffix if available. A USB RFID reader that types the card ID and Enter works the same way.
-4. An Admin can register a student's card by scanning its card ID in the Admin **Verify Slip** tab, then entering the student's exact ID. To identify a student later, focus the card field on the appropriate office's **Verify Slip** page and scan the registered card. Card IDs identify students and show current status; they are not signed slips.
+3. For an RFID card, focus the card-ID field in the PC browser. For a QR slip scanned with a phone app, focus the **Signed token from the QR** field instead. The printed `ECH-...` code is a separate manual fallback. Enable sending scanned text to the paired PC and set an Enter/Return suffix if available. A USB RFID reader that types the card ID and Enter works the same way.
+4. An Admin can register a student's card by scanning its card ID in the Admin **Verify Slip** tab, then choosing the student from the active Registrar list. To identify a student later, focus the card field on the appropriate office's **Verify Slip** page and scan the registered card. Card IDs identify students and show current status; they are not signed slips.
 5. For a staff sign-off, select **Review and continue to signing**, check the office obligations, then explicitly click **Sign off now**. A scan or a successful lookup never signs a student off by itself.
 
-If the scan does not appear, refocus the PC scan field and verify both devices are still paired. The Student ID, short-code, and signed-token inputs remain available for manual entry. Do not expose the Flask API to the public internet. A browser-only phone camera page requires HTTPS and is not part of this keyboard-scanner setup.
+If the scan does not appear, refocus the PC scan field and verify both devices are still paired. The Student ID, short-code, and signed-token inputs remain available for manual entry. Alternatively, use **Scan QR with camera** in Verify Slip; the browser needs camera permission and a secure HTTPS or localhost page. Do not expose the Flask API to the public internet.
 
 ## Admin
 
 1. Sign in with an admin account.
-2. On **Import monitor**, upload a Library XML or Accounting CSV together with its signed manifest. The Hub validates the file and reports imported and rejected row counts.
+2. On **Import monitor**, upload a Library XML or Accounting CSV together with its signed manifest. For the starter kit's synthetic files, first sync the Registrar roster, copy only the raw XML/CSV into `drop_folder\` (not the kit's demo-key manifest), then run `python python.py sign-manifest "<file path>" --source library` or `--source accounting` before importing. The helper uses this Hub's local HMAC secret; do not use it to replace real source-office signatures.
 3. Select **Sync Registrar masterlist** to call the configured Registrar API. Syncing updates enrollment data but does not automatically sign students off; assigned Registrar staff must manually review pending records. Existing staff-entered decisions are preserved.
 4. Open **Calendar Events** to view the same month-grid style as the student Deadline calendar. Select a date to add, edit, or delete the events students will see.
 5. Open **Users** to view/search accounts; filter by role or active status; create a student, staff, or admin account; edit the login ID, role, activation, linked student, profile, or staff office; or set a new password. Student accounts must link to an existing active Registrar record, and staff accounts require an office assignment.

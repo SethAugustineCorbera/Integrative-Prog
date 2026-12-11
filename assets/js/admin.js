@@ -19,7 +19,7 @@ function showMessage(text, isError) {
 }
 
 function goToLogin() {
-    sessionStorage.clear();
+    HubApi.clearSession();
     location.href = LOGIN_URL;
 }
 
@@ -29,6 +29,108 @@ function handleError(error) {
         return;
     }
     showMessage(error.message || "Unable to load Hub data.", true);
+}
+
+function clearFieldError(field) {
+    if (!field) return;
+    const error = document.getElementById(field.id + "-error");
+    if (error) error.remove();
+    field.classList.remove("field-invalid");
+    field.removeAttribute("aria-invalid");
+    const form = field.closest("form");
+    if (form) {
+        const label = Array.from(form.querySelectorAll("label[for]"))
+            .find(function (item) { return item.htmlFor === field.id; });
+        if (label) label.classList.remove("field-label-invalid");
+    }
+    const describedBy = (field.getAttribute("aria-describedby") || "")
+        .split(/\s+/)
+        .filter(function (id) { return id && id !== field.id + "-error"; });
+    if (describedBy.length) field.setAttribute("aria-describedby", describedBy.join(" "));
+    else field.removeAttribute("aria-describedby");
+}
+
+function clearFieldErrors(form) {
+    form.querySelectorAll(".field-invalid").forEach(function (field) {
+        clearFieldError(field);
+    });
+    form.dataset.validationAttempted = "false";
+    const summary = form.querySelector(".validation-summary");
+    if (summary) {
+        summary.hidden = true;
+        const list = summary.querySelector("ul");
+        if (list) list.replaceChildren();
+    }
+}
+
+function showFieldErrors(form, errors) {
+    clearFieldErrors(form);
+    const entries = Object.entries(errors);
+    form.dataset.validationAttempted = entries.length ? "true" : "false";
+    if (!entries.length) return true;
+
+    let summary = form.querySelector(".validation-summary");
+    if (!summary) {
+        summary = document.createElement("div");
+        summary.className = "validation-summary";
+        summary.setAttribute("role", "alert");
+        const heading = document.createElement("strong");
+        heading.textContent = "Please correct these fields:";
+        const list = document.createElement("ul");
+        summary.append(heading, list);
+        const formHeading = form.querySelector("h2, h3");
+        if (formHeading) formHeading.insertAdjacentElement("afterend", summary);
+        else form.insertBefore(summary, form.firstChild);
+    }
+
+    const summaryList = summary.querySelector("ul");
+    summaryList.replaceChildren();
+    entries.forEach(function (entry) {
+        const field = document.getElementById(entry[0]);
+        if (!field || !form.contains(field)) return;
+        const label = Array.from(form.querySelectorAll("label[for]"))
+            .find(function (item) { return item.htmlFor === field.id; });
+        const error = document.createElement("p");
+        error.id = field.id + "-error";
+        error.className = "field-error";
+        error.textContent = entry[1];
+        field.classList.add("field-invalid");
+        field.setAttribute("aria-invalid", "true");
+        const describedBy = (field.getAttribute("aria-describedby") || "")
+            .split(/\s+/).filter(Boolean);
+        if (describedBy.indexOf(error.id) === -1) describedBy.push(error.id);
+        field.setAttribute("aria-describedby", describedBy.join(" "));
+        field.insertAdjacentElement("afterend", error);
+        if (label) label.classList.add("field-label-invalid");
+        const summaryItem = document.createElement("li");
+        summaryItem.textContent = (label ? label.textContent.trim() + ": " : "") + entry[1];
+        summaryList.appendChild(summaryItem);
+    });
+    summary.hidden = false;
+    const firstInvalid = form.querySelector(".field-invalid:not(:disabled)");
+    if (firstInvalid) firstInvalid.focus();
+    return false;
+}
+
+function showMappedFieldError(form, error, fieldId) {
+    if (!error.code || !fieldId) return false;
+    const errors = {};
+    (Array.isArray(fieldId) ? fieldId : [fieldId]).forEach(function (id) {
+        errors[id] = error.message || "Check this field.";
+    });
+    showFieldErrors(form, errors);
+    return true;
+}
+
+function bindFieldValidation(form, validate) {
+    form.noValidate = true;
+    ["input", "change"].forEach(function (eventName) {
+        form.addEventListener(eventName, function (event) {
+            if (form.dataset.validationAttempted === "true") {
+                showFieldErrors(form, validate());
+            }
+        });
+    });
 }
 
 function addCell(row, value) {
@@ -205,12 +307,53 @@ async function loadImports() {
     if (!result.rejections.length) emptyRow(rejects, 3, "No rejected records.");
 }
 
-document.getElementById("import-form").addEventListener("submit", async function (event) {
+const importForm = document.getElementById("import-form");
+
+function validateImportFields() {
+    const file = document.getElementById("import-file").files[0];
+    const manifest = document.getElementById("import-manifest").files[0];
+    const errors = {};
+    if (!file) errors["import-file"] = "Choose a Library XML or Accounting CSV export.";
+    else {
+        const extension = file.name.split(".").pop().toLowerCase();
+        if (extension !== "xml" && extension !== "csv") {
+            errors["import-file"] = "Choose an XML or CSV export file.";
+        }
+        if (file.size > 10 * 1024 * 1024) {
+            errors["import-file"] = "The export must be 10 MB or smaller.";
+        }
+    }
+    if (!manifest) errors["import-manifest"] = "Choose the signed JSON manifest for this export.";
+    else {
+        if (!manifest.name.toLowerCase().endsWith(".json")) {
+            errors["import-manifest"] = "Choose a JSON manifest file.";
+        }
+        if (manifest.size > 64 * 1024) {
+            errors["import-manifest"] = "The manifest must be 64 KB or smaller.";
+        }
+    }
+    return errors;
+}
+
+bindFieldValidation(importForm, validateImportFields);
+importForm.addEventListener("submit", async function (event) {
     event.preventDefault();
     const file = document.getElementById("import-file").files[0];
     const manifest = document.getElementById("import-manifest").files[0];
-    if (!file || !manifest) {
-        showMessage("Select both the data file and its signed manifest.", true);
+    if (!showFieldErrors(importForm, validateImportFields())) return;
+    let manifestDetails;
+    try {
+        manifestDetails = JSON.parse(await manifest.text());
+    } catch (error) {
+        showFieldErrors(importForm, { "import-manifest": "The manifest must contain valid JSON." });
+        return;
+    }
+    const expectedSource = file.name.toLowerCase().endsWith(".xml") ? "library" : "accounting";
+    if (!manifestDetails || typeof manifestDetails !== "object"
+        || manifestDetails.file !== file.name || manifestDetails.source !== expectedSource) {
+        showFieldErrors(importForm, {
+            "import-manifest": "The manifest must match the selected file and its office source."
+        });
         return;
     }
     const button = document.getElementById("import-btn");
@@ -221,7 +364,10 @@ document.getElementById("import-form").addEventListener("submit", async function
         event.target.reset();
         loaded.queue = false;
     } catch (error) {
-        showMessage(error.message, true);
+        if (!showMappedFieldError(importForm, error,
+            error.code === "invalid_file" ? "import-file" : null)) {
+            showMessage(error.message, true);
+        }
     } finally {
         button.disabled = false;
     }
@@ -308,6 +454,55 @@ function accountError(text) {
     box.hidden = !text;
 }
 
+function validLoginIdentifier(value) {
+    if (!/^[A-Za-z0-9][A-Za-z0-9._@+-]{2,79}$/.test(value)) return false;
+    if (!value.includes("@")) return true;
+    const parts = value.split("@");
+    if (parts.length !== 2) return false;
+    const local = parts[0];
+    const domain = parts[1];
+    return Boolean(local && local.length <= 64 && domain && domain.includes(".")
+        && !local.endsWith(".") && !local.includes("..")
+        && !domain.startsWith(".") && !domain.endsWith(".") && !domain.includes(".."));
+}
+
+function validateAccountFields() {
+    const username = document.getElementById("acc-username").value.trim();
+    const role = document.getElementById("acc-role").value;
+    const errors = {};
+    if (!validLoginIdentifier(username)) {
+        errors["acc-username"] = "Enter a valid username or email-style login (3-80 characters).";
+    }
+    if (!role) errors["acc-role"] = "Select an account role.";
+    if (role === "student") {
+        if (!document.getElementById("acc-student-number").value) {
+            errors["acc-student-number"] = "Select an active student from the Registrar list.";
+        }
+        if (editing) {
+            if (!document.getElementById("acc-full-name").value.trim()) {
+                errors["acc-full-name"] = "Enter the student's full name.";
+            }
+            const email = document.getElementById("acc-email").value.trim();
+            if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                errors["acc-email"] = "Enter a valid email address or leave this field empty.";
+            }
+        }
+    } else if (role === "staff" && !document.getElementById("acc-office").value) {
+        errors["acc-office"] = "Select the office for this staff account.";
+    }
+    if (!editing) {
+        const password = document.getElementById("acc-password").value;
+        const confirmation = document.getElementById("acc-password2").value;
+        if (password.length < 12 || password.length > 256) {
+            errors["acc-password"] = "Password must contain 12-256 characters.";
+        }
+        if (password !== confirmation) {
+            errors["acc-password2"] = "Confirmation must match the password.";
+        }
+    }
+    return errors;
+}
+
 function syncAccountFields() {
     const role = document.getElementById("acc-role").value;
     document.getElementById("acc-student").hidden = role !== "student";
@@ -318,7 +513,9 @@ function syncAccountFields() {
 function openAccount(item) {
     editing = item || null;
     accountError("");
-    document.getElementById("account-form").reset();
+    const form = document.getElementById("account-form");
+    clearFieldErrors(form);
+    form.reset();
     document.getElementById("acc-title").textContent = item ? "Edit account" : "New account";
     document.getElementById("acc-sub").textContent = item
         ? "Update the login, role, assignment or status. Passwords are changed with Set password."
@@ -356,30 +553,28 @@ document.getElementById("acc-cancel").addEventListener("click", function () { ac
     document.getElementById(id).addEventListener(id === "user-search" ? "input" : "change", renderUsers);
 });
 
-document.getElementById("account-form").addEventListener("submit", async function (event) {
+const accountForm = document.getElementById("account-form");
+bindFieldValidation(accountForm, validateAccountFields);
+accountForm.addEventListener("submit", async function (event) {
     event.preventDefault();
     const username = document.getElementById("acc-username").value.trim();
     const role = document.getElementById("acc-role").value;
+    if (!showFieldErrors(accountForm, validateAccountFields())) return accountError("");
+    accountError("");
     const details = { username: username, role: role };
-    if (username.length < 3) return accountError("Enter a login of at least 3 characters.");
-    if (!role) return accountError("Select a role.");
     if (role === "student") {
         details.student_number = document.getElementById("acc-student-number").value.trim();
-        if (!details.student_number) return accountError("Select the student's Registrar record.");
         if (editing) {
             details.full_name = document.getElementById("acc-full-name").value.trim();
             details.email = document.getElementById("acc-email").value.trim();
         }
     } else if (role === "staff") {
         details.office_code = document.getElementById("acc-office").value;
-        if (!details.office_code) return accountError("Select the office this staff member works in.");
     }
     if (editing) {
         details.active = document.getElementById("acc-active").checked;
     } else {
         const password = document.getElementById("acc-password").value;
-        if (password.length < 12) return accountError("The password must be at least 12 characters.");
-        if (password !== document.getElementById("acc-password2").value) return accountError("The passwords do not match.");
         details.password = password;
     }
     const save = document.getElementById("acc-save");
@@ -391,16 +586,49 @@ document.getElementById("account-form").addEventListener("submit", async functio
         showMessage(editing ? (result.message || "User account updated.") : "Account created. Share the initial password through an approved private channel.", false);
     } catch (error) {
         if (error.status === 401) goToLogin();
-        else accountError(error.message);
+        else {
+            const fieldByCode = {
+                invalid_username: "acc-username",
+                username_exists: "acc-username",
+                invalid_password: "acc-password",
+                invalid_role: "acc-role",
+                invalid_student: "acc-student-number",
+                student_account_exists: "acc-student-number",
+                invalid_office: "acc-office",
+                invalid_name: "acc-full-name",
+                invalid_email: "acc-email"
+            };
+            if (!showMappedFieldError(accountForm, error, fieldByCode[error.code])) {
+                accountError(error.message);
+            }
+        }
     } finally {
         save.disabled = false;
     }
 });
 
 let passwordTarget = null;
+const passwordForm = document.getElementById("password-form");
+
+function validatePasswordFields() {
+    const password = document.getElementById("pw-new").value;
+    const confirmation = document.getElementById("pw-new2").value;
+    const errors = {};
+    if (password.length < 12 || password.length > 256) {
+        errors["pw-new"] = "Password must contain 12-256 characters.";
+    }
+    if (password !== confirmation) {
+        errors["pw-new2"] = "Confirmation must match the new password.";
+    }
+    return errors;
+}
+
+bindFieldValidation(passwordForm, validatePasswordFields);
+
 function openPassword(item) {
     passwordTarget = item;
-    document.getElementById("password-form").reset();
+    clearFieldErrors(passwordForm);
+    passwordForm.reset();
     document.getElementById("pw-error").hidden = true;
     document.getElementById("pw-sub").textContent = "New password for " + item.username + ". This signs the account out of existing sessions.";
     passwordDialog.showModal();
@@ -408,28 +636,33 @@ function openPassword(item) {
 }
 
 document.getElementById("pw-cancel").addEventListener("click", function () { passwordDialog.close(); });
-document.getElementById("password-form").addEventListener("submit", async function (event) {
+passwordForm.addEventListener("submit", async function (event) {
     event.preventDefault();
     const box = document.getElementById("pw-error");
     const password = document.getElementById("pw-new").value;
-    const fail = function (text) { box.textContent = text; box.hidden = false; };
-    if (password.length < 12) return fail("The password must be at least 12 characters.");
-    if (password !== document.getElementById("pw-new2").value) return fail("The passwords do not match.");
+    if (!showFieldErrors(passwordForm, validatePasswordFields())) return;
+    box.textContent = "";
+    box.hidden = true;
     const save = document.getElementById("pw-save");
     save.disabled = true;
     try {
         const response = await HubApi.resetAdminUserPassword(passwordTarget.id, password);
         passwordDialog.close();
         if (Number(passwordTarget.id) === Number(currentUser.id)) {
-            sessionStorage.clear();
-            sessionStorage.setItem("loginNotice", response.message);
+            HubApi.clearSession(response.message);
             location.href = LOGIN_URL;
             return;
         }
         showMessage(response.message + " Share the new password through an approved private channel.", false);
     } catch (error) {
         if (error.status === 401) goToLogin();
-        else fail(error.message);
+        else {
+            if (!showMappedFieldError(passwordForm, error,
+                error.code === "invalid_password" ? "pw-new" : null)) {
+                box.textContent = error.message;
+                box.hidden = false;
+            }
+        }
     } finally {
         save.disabled = false;
     }
@@ -468,6 +701,7 @@ const EVENT_MONTHS = ["January", "February", "March", "April", "May", "June", "J
 const adminCalendar = { view: null, selected: null };
 
 function resetCalendarEventForm() {
+    clearFieldErrors(document.getElementById("calendar-event-form"));
     document.getElementById("calendar-event-form").reset();
     document.getElementById("calendar-event-id").value = "";
     document.getElementById("calendar-event-save").textContent = "Add event";
@@ -610,7 +844,27 @@ async function loadCalendarEvents() {
     selectAdminCalendarDay(adminCalendar.selected, true);
 }
 
-document.getElementById("calendar-event-form").addEventListener("submit", async function (event) {
+const calendarEventForm = document.getElementById("calendar-event-form");
+
+function validateCalendarEventFields() {
+    const title = document.getElementById("calendar-event-title").value.trim();
+    const date = document.getElementById("calendar-event-date").value;
+    const description = document.getElementById("calendar-event-description").value;
+    const errors = {};
+    if (!title) errors["calendar-event-title"] = "Enter an event title.";
+    if (title.length > 120) errors["calendar-event-title"] = "Event title must be 120 characters or fewer.";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)
+        || Number.isNaN(new Date(date + "T00:00:00").getTime())) {
+        errors["calendar-event-date"] = "Choose a valid event date.";
+    }
+    if (description.length > 500) {
+        errors["calendar-event-description"] = "Event details must be 500 characters or fewer.";
+    }
+    return errors;
+}
+
+bindFieldValidation(calendarEventForm, validateCalendarEventFields);
+calendarEventForm.addEventListener("submit", async function (event) {
     event.preventDefault();
     const eventId = document.getElementById("calendar-event-id").value;
     const details = {
@@ -618,6 +872,7 @@ document.getElementById("calendar-event-form").addEventListener("submit", async 
         event_date: document.getElementById("calendar-event-date").value,
         description: document.getElementById("calendar-event-description").value.trim()
     };
+    if (!showFieldErrors(calendarEventForm, validateCalendarEventFields())) return;
     const save = document.getElementById("calendar-event-save");
     save.disabled = true;
     try {
@@ -627,7 +882,10 @@ document.getElementById("calendar-event-form").addEventListener("submit", async 
         await loadCalendarEvents();
         showMessage(eventId ? "Calendar event updated." : "Calendar event added.", false);
     } catch (error) {
-        handleError(error);
+        const eventFields = error.code === "invalid_event"
+            ? ["calendar-event-title", "calendar-event-date", "calendar-event-description"]
+            : null;
+        if (!showMappedFieldError(calendarEventForm, error, eventFields)) handleError(error);
     } finally {
         save.disabled = false;
     }
@@ -834,14 +1092,46 @@ function showResult(pairs) {
     document.getElementById("verify-empty").hidden = true;
 }
 
-document.getElementById("verify-form").addEventListener("submit", async function (event) {
+function clearVerifyResult(message) {
+    const list = document.getElementById("verify-list");
+    list.replaceChildren();
+    list.hidden = true;
+    const empty = document.getElementById("verify-empty");
+    empty.textContent = message || "Enter a code or signed token to see the result.";
+    empty.hidden = false;
+}
+
+const verifyForm = document.getElementById("verify-form");
+function validateSlipFields() {
+    const code = document.getElementById("slip-code-input").value.trim();
+    const token = document.getElementById("slip-token-input").value.trim();
+    const errors = {};
+    if (!code && !token) {
+        errors["slip-code-input"] = "Enter a short code or signed token.";
+        errors["slip-token-input"] = "Enter a short code or signed token.";
+    } else if (code && token) {
+        errors["slip-code-input"] = "Use either the short code or the QR token, not both.";
+        errors["slip-token-input"] = "Use either the short code or the QR token, not both.";
+    } else if (code && !/^ECH-[A-Z0-9]{6,12}$/i.test(code)) {
+        errors["slip-code-input"] = "Enter a valid ECH short code.";
+    } else if (token && (token.length > 512 || !token.includes("."))) {
+        errors["slip-token-input"] = "Enter the complete signed token scanned from the QR.";
+    }
+    return errors;
+}
+
+bindFieldValidation(verifyForm, validateSlipFields);
+verifyForm.addEventListener("input", function () {
+    clearVerifyResult();
+    showMessage("", false);
+});
+
+verifyForm.addEventListener("submit", async function (event) {
     event.preventDefault();
     const code = document.getElementById("slip-code-input").value.trim();
     const token = document.getElementById("slip-token-input").value.trim();
-    if (!code && !token) {
-        showMessage("Enter a short code or a signed token.", true);
-        return;
-    }
+    clearVerifyResult(code || token ? "Checking the slip..." : "");
+    if (!showFieldErrors(verifyForm, validateSlipFields())) return;
     const button = document.getElementById("verify-btn");
     button.disabled = true;
     showMessage("", false);
@@ -849,28 +1139,93 @@ document.getElementById("verify-form").addEventListener("submit", async function
         const result = await HubApi.verifySlip(token ? { token: token } : { code: code });
         const pairs = [["Signature", badge(result.verified ? "VERIFIED" : "NOT VERIFIED")]];
         if (result.verified) {
-            pairs.push(["Student", result.student.full_name + " (" + result.student.student_number + ")"]);
+            pairs.push(["Student", result.student.full_name + " (" + result.student.student_number + ")"
+                + (result.student.program ? " · " + result.student.program : "")]);
             pairs.push(["Overall", badge(result.overall)]);
+            if (result.progress) {
+                pairs.push(["Clearance progress", result.progress.cleared + " of "
+                    + result.progress.total + " required offices cleared ("
+                    + result.progress.percent + "%)"]);
+            }
             if (result.expires_at) pairs.push(["Expires", new Date(result.expires_at).toLocaleString()]);
-            pairs.push(["Result", "Valid signed clearance slip."]);
+            (result.offices || []).forEach(function (item) {
+                pairs.push([item.office, badge(item.status)]);
+                pairs.push([item.office + " reason", item.reason || "No details recorded."]);
+            });
+            pairs.push(["Result", result.clearance_ready
+                ? "Valid signed clearance slip."
+                : "Signed token is valid for lookup, but clearance is on hold; Registrar sign-off is blocked."]);
         } else {
             pairs.push(["Result", result.reason || "Slip could not be verified."]);
         }
         showResult(pairs);
     } catch (error) {
+        clearVerifyResult("This slip could not be verified. See the message above.");
         handleError(error);
     } finally {
         button.disabled = false;
     }
 });
 
-document.getElementById("card-register-form").addEventListener("submit", async function (event) {
+const cardRegisterForm = document.getElementById("card-register-form");
+function validateCardRegisterFields() {
+    const cardId = document.getElementById("card-register-id").value.trim();
+    const studentNumber = document.getElementById("card-register-student").value;
+    const errors = {};
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(cardId)) {
+        errors["card-register-id"] = "Enter a valid card ID (1-128 letters, digits, or . _ : / -).";
+    }
+    if (!studentNumber) {
+        errors["card-register-student"] = "Select the student who owns this card.";
+    }
+    return errors;
+}
+
+bindFieldValidation(cardRegisterForm, validateCardRegisterFields);
+async function loadCardRegistrationStudents() {
+    const select = document.getElementById("card-register-student");
+    const currentValue = select.value;
+    const result = await HubApi.adminUsers();
+    if (!result || !Array.isArray(result.students)) {
+        throw new Error("The active student list could not be loaded.");
+    }
+
+    select.replaceChildren();
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.disabled = true;
+    placeholder.selected = true;
+    placeholder.textContent = result.students.length
+        ? "Choose an active student"
+        : "No active students are available";
+    select.appendChild(placeholder);
+
+    result.students.forEach(function (student) {
+        const option = document.createElement("option");
+        option.value = student.student_number;
+        option.textContent = student.full_name + " (" + student.student_number + ")";
+        select.appendChild(option);
+    });
+    select.disabled = result.students.length === 0;
+    if (currentValue && result.students.some(function (student) {
+        return student.student_number === currentValue;
+    })) {
+        select.value = currentValue;
+    }
+}
+
+cardRegisterForm.addEventListener("submit", async function (event) {
     event.preventDefault();
     const form = event.currentTarget;
     const cardInput = document.getElementById("card-register-id");
     const studentInput = document.getElementById("card-register-student");
     const button = document.getElementById("card-register-btn");
     const status = document.getElementById("card-register-result");
+    if (!cardInput || !studentInput) {
+        showMessage("The card registration form is unavailable. Reload the page and try again.", true);
+        return;
+    }
+    if (!showFieldErrors(cardRegisterForm, validateCardRegisterFields())) return;
     button.disabled = true;
     showMessage("", false);
     try {
@@ -881,19 +1236,33 @@ document.getElementById("card-register-form").addEventListener("submit", async f
             : "Card registered for " + result.student.full_name + " (" + result.student.student_number + ").";
         form.reset();
     } catch (error) {
-        handleError(error);
+        const fieldId = error.code === "invalid_card" || error.code === "card_assigned"
+            ? "card-register-id"
+            : error.code === "invalid_student_number" || error.code === "student_not_found"
+                || error.code === "student_inactive" ? "card-register-student" : null;
+        if (!showMappedFieldError(cardRegisterForm, error, fieldId)) handleError(error);
     } finally {
         button.disabled = false;
-        cardInput.focus();
+        if (cardInput) cardInput.focus();
     }
 });
 
-document.getElementById("card-lookup-form").addEventListener("submit", async function (event) {
+const cardLookupForm = document.getElementById("card-lookup-form");
+function validateCardLookupFields() {
+    const cardId = document.getElementById("card-lookup-input").value.trim();
+    return /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(cardId)
+        ? {}
+        : { "card-lookup-input": "Enter a valid registered card ID." };
+}
+
+bindFieldValidation(cardLookupForm, validateCardLookupFields);
+cardLookupForm.addEventListener("submit", async function (event) {
     event.preventDefault();
     const cardInput = document.getElementById("card-lookup-input");
     const button = document.getElementById("card-lookup-btn");
     const empty = document.getElementById("card-lookup-empty");
     const list = document.getElementById("card-lookup-list");
+    if (!showFieldErrors(cardLookupForm, validateCardLookupFields())) return;
     button.disabled = true;
     showMessage("", false);
     try {
@@ -917,7 +1286,10 @@ document.getElementById("card-lookup-form").addEventListener("submit", async fun
         list.hidden = false;
         empty.hidden = true;
     } catch (error) {
-        handleError(error);
+        if (!showMappedFieldError(cardLookupForm, error,
+            error.code === "invalid_card" ? "card-lookup-input" : null)) {
+            handleError(error);
+        }
     } finally {
         button.disabled = false;
         cardInput.value = "";
@@ -953,7 +1325,7 @@ const API_ROWS = [
     ["POST", "/admin/sync-registrar", "Sync student masterlist", "Admin", "200, 403, 502, 503"],
     ["GET", "/admin/automation", "When the scheduled script last ran", "Admin", "200, 403"],
     ["GET", "/admin/hold-summary", "View unresolved clearance holds (staff see their own office)", "Admin, Staff", "200, 403"],
-    ["GET", "/admin/users", "List user accounts and offices for administration", "Admin", "200, 403"],
+    ["GET", "/admin/users", "List user accounts, offices, and active students for account/card assignment", "Admin", "200, 403"],
     ["POST", "/admin/users", "Create student, staff, or admin account", "Admin", "201, 400, 403, 409"],
     ["PUT", "/admin/users/{user_id}", "Update login ID, role, assignment, profile, or status", "Admin", "200, 400, 403, 404, 409"],
     ["POST", "/admin/users/{user_id}/password", "Set a new password and revoke sessions", "Admin", "200, 400, 403, 404"]
@@ -994,6 +1366,11 @@ async function showTab(name) {
     showMessage("", false);
     if (name === "verify") {
         window.setTimeout(function () { document.getElementById("card-register-id").focus(); }, 0);
+        try {
+            await loadCardRegistrationStudents();
+        } catch (error) {
+            handleError(error);
+        }
     }
     if (!LOADERS[name] || loaded[name]) return;
     loaded[name] = true;
@@ -1015,7 +1392,7 @@ menuToggle.addEventListener("click", function () {
 });
 
 document.getElementById("logout-btn").addEventListener("click", async function () {
-    try { await HubApi.logout(); } catch (error) { /* the session may already be gone */ }
+    try { await HubApi.logout(); } catch (error) { console.error("Hub logout request failed:", error); }
     goToLogin();
 });
 

@@ -590,6 +590,27 @@ body.admin .tab>.panel-full{min-height:0}
 body.admin .table-wrap td,body.admin .table-wrap th{padding:.55rem .6rem;font-size:.86rem}
 @media(max-width:700px){.cards-row{grid-template-columns:1fr}}
 .check-row[hidden]{display:none!important}
+    
+/* Admin forms: show all validation issues and keep import sections in flow. */
+.admin .field-invalid,
+.admin .field-invalid:focus-visible{
+    border-color:var(--red);
+    background:#FFF7F6;
+    box-shadow:0 0 0 2px rgba(180,35,24,.16);
+}
+.admin .field-label-invalid{color:var(--red)!important}
+.admin .field-error{margin:.1rem 0 .25rem;color:var(--red);font-size:.8rem;line-height:1.35;overflow-wrap:anywhere}
+.admin .validation-summary{margin:.6rem 0;padding:.65rem .85rem;border:1px solid var(--red);border-radius:10px;background:#FFF3F1;color:#8F1D14;font-size:.84rem}
+.admin .validation-summary ul{margin:.35rem 0 0;padding-left:1.25rem}
+.admin .validation-summary li+li{margin-top:.2rem}
+.admin .validation-summary[hidden]{display:none}
+#tab-imports .verify-layout{flex:0 0 auto;min-height:auto;overflow:visible}
+#tab-imports .verify-layout>.form-card{min-width:0}
+#tab-imports .table-wrap{flex:0 0 auto;width:100%;min-width:0}
+@media(max-width:900px){
+    #tab-imports .verify-layout{grid-template-columns:minmax(0,1fr)}
+    #tab-imports .table-wrap{overflow:visible}
+}
 
 /* Student progress tracker + checklist */
 .progress{margin-bottom:.6rem;padding:.7rem 1rem;border-radius:14px;background:var(--bg);color:var(--panel)}

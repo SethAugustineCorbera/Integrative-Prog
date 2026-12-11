@@ -1,9 +1,8 @@
-/* Landing page: opens the log in modal and handles log in and registration through the Hub API. */
+/* Landing page: opens the log in modal and handles sign-in through the Hub API. */
 const modal = document.getElementById("login-modal");
 const openButton = document.getElementById("open-login");
 const closeButton = document.getElementById("lm-close");
 const loginPanel = document.getElementById("login-panel");
-const registerPanel = document.getElementById("register-panel");
 let lastFocus = null;
 
 function openModal() {
@@ -12,8 +11,7 @@ function openModal() {
     modal.setAttribute("aria-hidden", "false");
     document.body.classList.add("modal-open");
     setTimeout(function () {
-        const field = loginPanel.hidden ? "register-student-number" : "login-username";
-        document.getElementById(field).focus();
+        document.getElementById("login-username").focus();
     }, 350);
 }
 
@@ -22,18 +20,6 @@ function closeModal() {
     modal.setAttribute("aria-hidden", "true");
     document.body.classList.remove("modal-open");
     if (lastFocus) lastFocus.focus();
-}
-
-function showLogin() {
-    loginPanel.hidden = false;
-    registerPanel.hidden = true;
-    document.getElementById("login-username").focus();
-}
-
-function showRegistration() {
-    loginPanel.hidden = true;
-    registerPanel.hidden = false;
-    document.getElementById("register-student-number").focus();
 }
 
 openButton.addEventListener("click", function (event) {
@@ -67,9 +53,6 @@ document.addEventListener("keydown", function (event) {
         }
     }
 });
-document.getElementById("show-register").addEventListener("click", showRegistration);
-document.getElementById("show-login").addEventListener("click", showLogin);
-
 const notice = sessionStorage.getItem("loginNotice");
 if (notice) {
     document.getElementById("login-error").textContent = notice;
@@ -95,48 +78,13 @@ document.getElementById("login-form").addEventListener("submit", async function 
             username: document.getElementById("login-username").value.trim(),
             password: document.getElementById("login-password").value
         });
-        sessionStorage.setItem("token", result.token);
-        sessionStorage.setItem("role", result.user.role);
-        sessionStorage.setItem("user", JSON.stringify(result.user));
         if (result.user.role === "staff" && !OFFICE_PAGES[result.user.office_code]) {
             throw new Error("This staff account is not assigned to an office. Ask an administrator to assign one.");
         }
+        HubApi.establishSession(result);
         location.href = homeFor(result.user, "");
     } catch (error) {
         message.textContent = error.message || "Unable to sign in. Check the Hub API and try again.";
-        message.classList.add("error");
-    } finally {
-        button.disabled = false;
-    }
-});
-
-document.getElementById("register-form").addEventListener("submit", async function (event) {
-    event.preventDefault();
-    const button = document.getElementById("register-btn");
-    const message = document.getElementById("register-message");
-    const username = document.getElementById("register-username").value.trim();
-    const password = document.getElementById("register-password").value;
-    const confirmation = document.getElementById("register-password-confirm").value;
-    button.disabled = true;
-    message.textContent = "";
-    message.classList.remove("error");
-    try {
-        if (password !== confirmation) {
-            throw new Error("The password and confirmation do not match.");
-        }
-        const result = await HubApi.register({
-            username: username,
-            password: password,
-            student_number: document.getElementById("register-student-number").value.trim(),
-            full_name: document.getElementById("register-full-name").value.trim()
-        });
-        document.getElementById("login-username").value = username;
-        document.getElementById("login-password").value = "";
-        document.getElementById("register-form").reset();
-        showLogin();
-        document.getElementById("login-error").textContent = result.message || "Account created. You can now sign in.";
-    } catch (error) {
-        message.textContent = error.message || "Unable to register. Check your student details and try again.";
         message.classList.add("error");
     } finally {
         button.disabled = false;
